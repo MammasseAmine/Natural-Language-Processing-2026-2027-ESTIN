@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 08 – Positional Encoding</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body{ font-family:'Inter',sans-serif; background:#f4f7fc; color:#1e293b; min-height:100vh; line-height:1.6; }
+.presentation-card{ width:100%; background:#fff; box-shadow:0 4px 24px rgba(0,20,40,0.06); overflow:hidden; }
+
+/* HEADER */
+.hero{ background:linear-gradient(145deg,#0b2a4a 0%,#1a4a6e 100%); padding:2.2rem 3rem; color:#fff; text-align:center; position:relative; }
+.hero h1{ font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:0.4rem; }
+.hero .chapter-badge{ display:inline-block; background:rgba(255,255,255,0.15); backdrop-filter:blur(4px); padding:0.3rem 1.5rem; border-radius:100px; font-size:0.95rem; font-weight:500; letter-spacing:0.5px; border:1px solid rgba(255,255,255,0.15); margin-top:0.5rem; }
+.hero p.sub{ margin-top:0.8rem; font-size:0.95rem; color:#cfe0f0; max-width:600px; margin-left:auto; margin-right:auto; }
+.hero-nav { position:absolute; top:50%; transform:translateY(-50%); width:3.2rem; height:3.2rem; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.3); border-radius:50%; background:rgba(255,255,255,0.08); color:#fff; font-size:1.35rem; text-decoration:none; transition:background 0.2s ease, transform 0.2s ease; cursor:pointer; }
+.hero-nav:hover { background:rgba(255,255,255,0.2); transform:translateY(-50%) scale(1.05); }
+.hero-nav.disabled { background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.4); cursor:default; pointer-events:none; }
+.hero-nav.prev { left:1.2rem; }
+.hero-nav.next { right:1.2rem; }
+
+.content{ padding:2.5rem 3rem 3rem; width:100%; }
+
+.section-title{ font-size:1.35rem; font-weight:700; margin-bottom:1.2rem; display:flex; align-items:center; gap:0.75rem; color:#0b2a4a; }
+.section-title i{ color:#1a4a6e; font-size:1.4rem; width:2rem; text-align:center; }
+.title-line{ flex:1; height:2px; background:linear-gradient(90deg,#dce5ef,transparent); margin-left:0.5rem; }
+
+.fade-up{ opacity:0; transform:translateY(20px); transition:opacity 0.7s ease, transform 0.7s ease; }
+.fade-up.visible{ opacity:1; transform:translateY(0); }
+
+.draw-svg path,.draw-svg circle,.draw-svg rect,.draw-svg line,.draw-svg ellipse{ stroke-dasharray:1000; stroke-dashoffset:1000; transition:stroke-dashoffset 1.5s ease-in-out; }
+.draw-svg.visible path,.draw-svg.visible circle,.draw-svg.visible rect,.draw-svg.visible line,.draw-svg.visible ellipse{ stroke-dashoffset:0; }
+
+.comparison-grid{ display:flex; flex-wrap:wrap; gap:2rem; margin:1.5rem 0 2rem; }
+.comp-col{ flex:1; min-width:280px; background:#f8faff; border-radius:1rem; padding:1.5rem; border:1px solid #e9edf2; }
+.comp-col h3{ font-weight:700; color:#0b2a4a; margin-bottom:0.8rem; display:flex; align-items:center; gap:0.4rem; }
+.comp-col ul{ list-style:none; padding:0; }
+.comp-col li{ padding:0.4rem 0; border-bottom:1px solid #eceff5; display:flex; align-items:baseline; gap:0.5rem; font-size:0.95rem; }
+.comp-col li i{ color:#1a4a6e; width:1.2rem; text-align:center; }
+
+.card-row{ display:flex; flex-wrap:wrap; gap:1.5rem; margin:1.2rem 0 1.8rem; }
+.info-card{ flex:1; min-width:200px; background:#f0f6fe; border-radius:1rem; padding:1.2rem; }
+.info-card i{ color:#1a4a6e; font-size:1.4rem; }
+.info-card h4{ margin:0.5rem 0 0.3rem; }
+.info-card p{ font-size:0.9rem; }
+
+/* accordion */
+.accordion-item{ background:#f8faff; border:1px solid #e9edf2; border-radius:0.8rem; margin-bottom:0.7rem; overflow:hidden; }
+.accordion-head{ display:flex; align-items:center; justify-content:space-between; padding:0.9rem 1.2rem; cursor:pointer; font-weight:600; color:#0b2a4a; }
+.accordion-head .plus{ color:#1a4a6e; font-size:1.1rem; transition:transform .3s ease; }
+.accordion-item.open .plus{ transform:rotate(45deg); }
+.accordion-body{ max-height:0; overflow:hidden; transition:max-height .35s ease, padding .35s ease; padding:0 1.2rem; font-size:0.92rem; color:#334155; }
+.accordion-item.open .accordion-body{ max-height:300px; padding:0 1.2rem 1rem; }
+
+/* myth/fact */
+.myth-item{ background:#fff8f0; border:1px solid #f2e0c8; border-radius:0.8rem; margin-bottom:0.7rem; overflow:hidden; }
+.myth-head{ display:flex; align-items:center; gap:0.6rem; padding:0.9rem 1.2rem; cursor:pointer; font-weight:600; color:#7a4a10; }
+.myth-body{ max-height:0; overflow:hidden; transition:max-height .35s ease; padding:0 1.2rem; font-size:0.92rem; color:#4a4030; }
+.myth-item.open .myth-body{ max-height:220px; padding:0 1.2rem 1rem; }
+.myth-item.open .myth-head{ background:#fef1de; }
+.fact-tag{ color:#1a7a4a; font-weight:700; }
+
+/* tabs */
+.tabs{ display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:1rem; }
+.tab-btn{ background:#eef3fa; border:1px solid #dce5ef; color:#0b2a4a; padding:0.5rem 1.1rem; border-radius:100px; font-size:0.88rem; font-weight:600; cursor:pointer; transition:all .25s ease; }
+.tab-btn.active{ background:#1a4a6e; color:#fff; border-color:#1a4a6e; }
+.tab-panel{ display:none; background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.4rem; }
+.tab-panel.active{ display:block; }
+
+/* slider */
+.slider-box{ background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.4rem 1.6rem; margin:1.2rem 0 1.8rem; }
+.slider-row{ display:flex; align-items:center; gap:1rem; margin-bottom:1rem; }
+.slider-row input[type=range]{ flex:1; accent-color:#1a4a6e; }
+.slider-val{ font-weight:700; color:#0b2a4a; min-width:2.5rem; text-align:center; background:#e6f0fa; border-radius:8px; padding:0.2rem 0.5rem; }
+.wave-bars{ display:flex; align-items:flex-end; gap:6px; height:140px; padding:0.5rem 0; }
+.wave-bar{ flex:1; border-radius:4px 4px 0 0; transition:height .35s ease, background .35s ease; position:relative; }
+.wave-bar span{ position:absolute; bottom:-20px; left:0; right:0; text-align:center; font-size:0.65rem; color:#64748b; }
+.wave-legend{ display:flex; gap:1rem; font-size:0.8rem; margin-top:1.6rem; color:#475569; }
+.dot{ width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:4px; }
+
+/* token demo */
+.token-row{ display:flex; gap:0.7rem; flex-wrap:wrap; justify-content:center; margin:1.2rem 0; }
+.token-chip{ background:#0b2a4a; color:#fff; padding:0.55rem 1.1rem; border-radius:10px; font-weight:600; transition:transform .4s ease, background .4s ease; cursor:default; }
+.shuffle-btn{ display:block; margin:0.6rem auto 0; background:#1a4a6e; color:#fff; border:none; padding:0.6rem 1.4rem; border-radius:100px; font-weight:600; cursor:pointer; transition:background .25s ease; }
+.shuffle-btn:hover{ background:#0b2a4a; }
+.attn-note{ text-align:center; font-size:0.88rem; color:#475569; margin-top:0.8rem; font-style:italic; }
+
+/* worked example stepper */
+.stepper{ display:flex; gap:0.6rem; justify-content:center; margin-bottom:1.2rem; flex-wrap:wrap; }
+.step-btn{ background:#eef3fa; border:1px solid #dce5ef; color:#0b2a4a; padding:0.55rem 1.2rem; border-radius:100px; font-weight:600; cursor:pointer; }
+.step-btn.active{ background:#0b2a4a; color:#fff; }
+.vec-flow{ display:flex; align-items:center; justify-content:center; gap:1rem; flex-wrap:wrap; padding:1rem 0; }
+.vec-box{ background:#fff; border:2px solid #dce5ef; border-radius:0.8rem; padding:0.8rem 1.2rem; text-align:center; min-width:120px; }
+.vec-box h5{ font-size:0.78rem; color:#64748b; margin-bottom:0.3rem; text-transform:uppercase; letter-spacing:0.04em; }
+.vec-box .val{ font-weight:700; color:#0b2a4a; font-size:1.05rem; }
+.vec-op{ font-size:1.6rem; color:#94a3b8; font-weight:700; }
+.vec-box.result{ border-color:#1a4a6e; background:#e6f0fa; }
+
+/* formula box */
+.formula-box{ background:#0b2a4a; color:#e6f0fa; border-radius:1rem; padding:1.3rem 1.6rem; font-family:'Courier New',monospace; font-size:1rem; margin:1.2rem 0; text-align:center; letter-spacing:0.02em; }
+.formula-box small{ display:block; color:#8fb3d4; font-family:'Inter',sans-serif; margin-top:0.5rem; font-size:0.8rem; }
+
+/* comparison table */
+.cmp-table{ width:100%; border-collapse:collapse; font-size:0.88rem; margin:1rem 0 1.8rem; }
+.cmp-table th{ background:#0b2a4a; color:#fff; padding:0.7rem 0.8rem; text-align:left; }
+.cmp-table td{ padding:0.7rem 0.8rem; border-bottom:1px solid #eceff5; }
+.cmp-table tr:hover td{ background:#f0f6fe; }
+.cmp-table tr:nth-child(even) td{ background:#f8faff; }
+.pill{ display:inline-block; padding:0.15rem 0.6rem; border-radius:100px; font-size:0.75rem; font-weight:700; }
+.pill.abs{ background:#e6f0fa; color:#0b2a4a; }
+.pill.rel{ background:#e8f5ee; color:#166534; }
+
+.messy-card{ background:#fef9f0; border:1px solid #f0e0c0; border-radius:1rem; padding:1.6rem; margin:1.2rem 0 1.8rem; }
+
+/* scheme comparison widget */
+.scheme-wrap{ background:#fff; border-radius:1.2rem; padding:1.6rem; margin:1.2rem 0; box-shadow:0 4px 20px rgba(0,20,40,0.05); border:1px solid #eef1f6; }
+.scheme-tabs{ display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:1.2rem; }
+.scheme-tab{ background:#fff; border:1px solid #dce5ef; color:#0b2a4a; padding:0.55rem 1.1rem; border-radius:10px; font-weight:700; font-size:0.9rem; cursor:pointer; transition:all .25s ease; }
+.scheme-tab.active{ background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+.pos-grid{ display:grid; grid-template-columns:repeat(8,1fr); gap:0.6rem; margin-bottom:1.2rem; }
+.pos-box{ background:#eef2f8; border-radius:8px; padding:0.65rem 0.4rem; text-align:center; font-weight:700; color:#0b2a4a; font-size:0.85rem; transition:background .3s ease, color .3s ease, transform .3s ease; }
+.scheme-alert{ border-radius:0.8rem; padding:1.1rem 1.4rem; border-left:5px solid #d97706; background:#fdf3e0; }
+.scheme-alert.good{ border-left-color:#16a34a; background:#e8f5ee; }
+.scheme-alert h4{ color:#7a4a10; margin-bottom:0.4rem; }
+.scheme-alert.good h4{ color:#166534; }
+.scheme-alert p{ font-size:0.9rem; color:#4a4030; }
+.scheme-alert.good p{ color:#334155; }
+.bridge-box{ background:#e8f5ee; border-left:5px solid #16a34a; border-radius:1rem; padding:1.4rem 1.6rem; margin:0 0 1.8rem; }
+.bridge-box h4{ color:#166534; margin-bottom:0.5rem; }
+.bridge-box p{ font-size:0.9rem; color:#334155; }
+@media (max-width:640px){ .pos-grid{ grid-template-columns:repeat(4,1fr); } }
+
+@media (max-width:768px){
+  .hero{ padding:1.8rem 1.5rem; } .hero h1{ font-size: clamp(2.2rem, 4vw, 3.2rem); } .content{ padding:1.8rem 1.5rem; }
+  .vec-flow{ flex-direction:column; } .vec-op{ transform:rotate(90deg); }
+  .hero-nav { width:2.6rem; height:2.6rem; font-size:1.1rem; }
+  .hero-nav.prev { left:0.65rem; }
+  .hero-nav.next { right:0.65rem; }
+}
+</style>
+</head>
+<body>
+<div class="presentation-card">
+
+<header class="hero">
+  <a class="hero-nav prev" id="prevBtn" href="#" aria-label="Previous lesson" title="Previous lesson"><i class="fas fa-chevron-left"></i></a>
+  <a class="hero-nav next" id="nextBtn" href="#" aria-label="Next lesson" title="Next lesson"><i class="fas fa-chevron-right"></i></a>
+  <h1>Positional Encoding</h1>
+  <div class="chapter-badge">Teaching Transformers Where Every Word Stands</div>
+</header>
+
+<div class="content">
+
+<!-- 1. The Problem -->
+<div class="section-title fade-up"><i class="fas fa-question-circle"></i> The Missing Piece <span class="title-line"></span></div>
+<div class="fade-up">
+  <p style="margin-bottom:1rem;">Older models like <strong>RNNs</strong> and <strong>LSTMs</strong> read text one word at a time, in order. That was slow. Transformers read all words <strong>at the same time</strong> using self-attention. This is much faster, but it creates a problem: if every word is read at once, nothing tells the model which word came first.</p>
+</div>
+
+<div class="fade-up" style="background:#e6f0fa; border-radius:1rem; padding:1.2rem 1.6rem; margin-bottom:1.5rem; border-left:5px solid #1a4a6e;">
+  <strong>"The cat chased the dog."</strong> vs <strong>"The dog chased the cat."</strong><br>
+  <span style="font-size:0.9rem; color:#334155;">Same five words. Opposite meaning. Without order, a Transformer cannot tell them apart.</span>
+</div>
+
+<p class="fade-up" style="margin-bottom:0.6rem;">Try it yourself - shuffle the tokens below. Self-attention only looks at how similar words are to each other, so it treats every order as the same set of connections.</p>
+<div class="fade-up">
+  <div class="token-row" id="tokenRow"></div>
+  <button class="shuffle-btn" id="shuffleBtn"><i class="fas fa-random"></i> Shuffle the words</button>
+  <p class="attn-note" id="attnNote">Attention still connects every word to every other word - order changed, but the connections didn't.</p>
+</div>
+
+<!-- 2. The Fix -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-plus-circle"></i> The Fix: Add a Position Signal <span class="title-line"></span></div>
+<p class="fade-up">The original Transformer paper (<em>Attention Is All You Need</em>, Vaswani et al., 2017) solved this without touching the attention mechanism at all. It simply gives each token a second vector that marks where it stands in the sentence, and adds it to the word's own vector.</p>
+
+<div class="formula-box fade-up">
+  Final Input&nbsp; = &nbsp;Token Embedding&nbsp; + &nbsp;Positional Encoding
+  <small>Every position gets its own unique code, so the model can tell tokens apart by location.</small>
+</div>
+
+<!-- 3. Requirements -->
+<div class="section-title fade-up"><i class="fas fa-list-check"></i> What Makes a Good Position Code <span class="title-line"></span></div>
+<p class="fade-up" style="margin-bottom:1rem;">Before picking a formula, researchers had to agree on what a position code must do. Tap each rule to see why it matters.</p>
+<div class="fade-up" id="accordionReq"></div>
+
+<!-- 4. Sinusoidal -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-lightbulb"></i> Three Obvious Ideas, and Why Each One Fails <span class="title-line"></span></div>
+<p class="fade-up" style="margin-bottom:0.6rem;">Click a scheme to see the values it assigns to positions 0 to 15, and where it breaks.</p>
+
+<div class="scheme-wrap fade-up">
+  <div class="scheme-tabs" id="schemeTabs">
+    <button class="scheme-tab active" data-scheme="raw">Raw index</button>
+    <button class="scheme-tab" data-scheme="idxlen">Index &divide; length</button>
+    <button class="scheme-tab" data-scheme="binary">Binary bits</button>
+    <button class="scheme-tab" data-scheme="sinusoid">Sinusoids</button>
+  </div>
+  <div class="pos-grid" id="posGrid"></div>
+  <div class="scheme-alert" id="schemeAlert">
+    <h4 id="schemeAlertTitle"></h4>
+    <p id="schemeAlertText"></p>
+  </div>
+</div>
+
+<div class="bridge-box fade-up">
+  <h4><i class="fas fa-bridge" style="margin-right:0.4rem;"></i>The bridge from binary to sinusoids</h4>
+  <p>Binary bits are the right idea with the wrong data type. The lowest bit flips every step, the next every two steps, the next every four. That is a set of <em>frequencies</em>, from fast to slow, and together they identify any integer. Sinusoids are the continuous, differentiable version of exactly that trick - smooth waves instead of hard 0/1 flips.</p>
+</div>
+
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-water"></i> Sinusoidal Encoding <span class="title-line"></span></div>
+<p class="fade-up">Vaswani's team built each position code from sine and cosine waves of different speeds. Even dimensions use sine, odd dimensions use cosine:</p>
+<div class="formula-box fade-up">
+  PE(pos, 2i) &nbsp;=&nbsp; sin( pos / 10000^(2i/d) )<br>
+  PE(pos, 2i+1) &nbsp;=&nbsp; cos( pos / 10000^(2i/d) )
+  <small>pos = word's position · i = which dimension pair · d = vector width (e.g. 512) · 10000 = a fixed base that spreads the wave speeds apart</small>
+</div>
+
+<p class="fade-up" style="font-size:0.9rem; color:#475569;">Low dimensions wiggle quickly from word to word; high dimensions barely move. Together, the mix of speeds gives every position in the sentence its own unmistakable pattern - like a fingerprint made of waves.</p>
+
+<!-- 5. why sin/cos - tabs -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-flask"></i> Why Sine and Cosine? <span class="title-line"></span></div>
+<div class="fade-up">
+  <div class="tabs" id="whyTabs">
+    <button class="tab-btn active" data-tab="smooth">Smooth</button>
+    <button class="tab-btn" data-tab="bounded">Bounded</button>
+    <button class="tab-btn" data-tab="extra">Extrapolates</button>
+    <button class="tab-btn" data-tab="cheap">Cheap &amp; Parallel</button>
+    <button class="tab-btn" data-tab="add">Added, Not Joined</button>
+  </div>
+  <div class="tab-panel active" data-panel="smooth"><strong>Nearby positions look nearby.</strong> Position 10 and position 11 get almost the same code, so the model can learn that "next to each other" is a small change, not a random jump.</div>
+  <div class="tab-panel" data-panel="bounded"><strong>Values never explode.</strong> Sine and cosine always stay between -1 and 1, no matter how long the sentence is, so the position code never overpowers the word's own meaning.</div>
+  <div class="tab-panel" data-panel="extra"><strong>Works on sentences it never saw.</strong> Because the formula is a fixed rule (not learned), the model can compute a position code for word 3,000 even if it only trained on sentences up to word 512.</div>
+  <div class="tab-panel" data-panel="cheap"><strong>No waiting in line.</strong> Every position's code can be computed instantly and separately, all at once - nothing depends on a previous step, which keeps the parallel speed Transformers were built for.</div>
+  <div class="tab-panel" data-panel="add"><strong>Addition is free, concatenation is not.</strong> Joining the two vectors together would make every layer bigger and more expensive. Adding them keeps the same size - the model just learns to read meaning and position as slightly different patterns living in the same space. A useful trick: word vectors are scaled up first (×√d), so the word's signal stays stronger than the wave, and position only nudges it.</div>
+</div>
+
+<!-- 6. Learned embeddings -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-graduation-cap"></i> Learned Positional Embeddings <span class="title-line"></span></div>
+<p class="fade-up">Instead of a fixed formula, many modern Transformers just build a table of position vectors and let training adjust them, exactly like word embeddings. Position 0 gets its own trainable vector, position 1 gets another, and so on.</p>
+<div class="comparison-grid fade-up">
+  <div class="comp-col">
+    <h3><i class="fas fa-wave-square"></i> Sinusoidal (fixed)</h3>
+    <ul>
+      <li><i class="fas fa-infinity"></i> Works on any length, even unseen ones</li>
+      <li><i class="fas fa-lock"></i> Nothing to train, zero extra parameters</li>
+      <li><i class="fas fa-thumbtack"></i> Same pattern for everyone, less flexible</li>
+    </ul>
+  </div>
+  <div class="comp-col">
+    <h3><i class="fas fa-graduation-cap"></i> Learned (trained)</h3>
+    <ul>
+      <li><i class="fas fa-sliders-h"></i> Can adapt to the exact dataset</li>
+      <li><i class="fas fa-chart-line"></i> Often scores slightly higher</li>
+    </ul>
+    <p style="font-weight:700; color:#0b2a4a; margin:0.9rem 0 0.4rem; font-size:0.92rem;">Disadvantages</p>
+    <ul>
+      <li><i class="fas fa-ban"></i> Cannot naturally extrapolate</li>
+      <li><i class="fas fa-ruler"></i> Limited by maximum training length</li>
+      <li><i class="fas fa-database"></i> Requires additional parameters</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 7. Absolute vs Relative -->
+<div class="section-title fade-up"><i class="fas fa-ruler-combined"></i> Absolute vs Relative Position <span class="title-line"></span></div>
+<div class="comparison-grid fade-up">
+  <div class="comp-col">
+    <h3><i class="fas fa-map-pin"></i> Absolute</h3>
+    <ul>
+      <li><i class="fas fa-hashtag"></i> "This word sits at slot 5" - a fixed spot counted from the start of the sentence, like a seat number that never changes</li>
+      <li><i class="fas fa-comment-dots"></i> Example: in "I really love NLP a lot", the word "love" is always slot 2, no matter what comes before or after it</li>
+      <li><i class="fas fa-check-circle"></i> Used by the original Transformer, BERT, GPT</li>
+    </ul>
+  </div>
+  <div class="comp-col">
+    <h3><i class="fas fa-arrows-left-right"></i> Relative</h3>
+    <ul>
+      <li><i class="fas fa-shoe-prints"></i> "This word sits 5 slots after that one" - the gap between two words, not their exact seat number</li>
+      <li><i class="fas fa-comment-dots"></i> Example: "love" is always 1 word after "I" and 2 words before "NLP", even if the whole sentence gets longer</li>
+      <li><i class="fas fa-check-circle"></i> Used by Transformer-XL, T5, DeBERTa - often better at grammar patterns</li>
+    </ul>
+  </div>
+</div>
+
+<!-- 8. Modern methods -->
+<div class="section-title fade-up"><i class="fas fa-atom"></i> Modern Methods: RoPE &amp; ALiBi <span class="title-line"></span></div>
+<div class="card-row fade-up">
+  <div class="info-card">
+    <i class="fas fa-rotate"></i>
+    <h4>RoPE - Rotary Position Embedding</h4>
+    <p>Instead of adding a position vector, RoPE <strong>rotates</strong> the Query and Key vectors inside every attention layer by an angle based on position. Distance between words falls naturally out of the rotation. Used in LLaMA, Mistral, Qwen, Gemma, DeepSeek.</p>
+  </div>
+  <div class="info-card">
+    <i class="fas fa-scale-balanced"></i>
+    <h4>ALiBi - Attention with Linear Biases</h4>
+    <p>ALiBi skips position vectors entirely. It simply <strong>subtracts a penalty</strong> from the attention score based on how far apart two words are - the farther apart, the bigger the penalty. Very memory-light and stretches well to long documents.</p>
+  </div>
+</div>
+
+<!-- 9. Comparison table -->
+<div class="section-title fade-up"><i class="fas fa-table"></i> Six Methods, Side by Side <span class="title-line"></span></div>
+<div class="fade-up" style="overflow-x:auto;">
+<table class="cmp-table">
+  <thead><tr><th>Method</th><th>Type</th><th>Where it's injected</th><th>Extra parameters</th><th>Beyond training length</th><th>Used by</th></tr></thead>
+  <tbody>
+    <tr><td>Sinusoidal <span style="color:#94a3b8;">(2017)</span></td><td><span class="pill abs">Absolute</span></td><td>Added to embedding, once</td><td>None</td><td>Defined, quality drops</td><td>Original Transformer</td></tr>
+    <tr><td>Learned absolute <span style="color:#94a3b8;">(2018)</span></td><td><span class="pill abs">Absolute</span></td><td>Added to embedding, once</td><td>max_len × d</td><td>Impossible</td><td>BERT, GPT-2, ViT</td></tr>
+    <tr><td>Shaw relative <span style="color:#94a3b8;">(2018)</span></td><td><span class="pill rel">Relative</span></td><td>Added to K and V</td><td>2k+1 vectors</td><td>Works, clipped</td><td>Music Transformer</td></tr>
+    <tr><td>T5 bias <span style="color:#94a3b8;">(2019)</span></td><td><span class="pill rel">Relative</span></td><td>Added to attention score</td><td>32 × heads</td><td>Works, coarse</td><td>T5, mT5, LongT5</td></tr>
+    <tr><td>RoPE <span style="color:#94a3b8;">(2021)</span></td><td><span class="pill rel">Relative</span></td><td>Rotates Q and K, every layer</td><td>None</td><td>Excellent, with scaling</td><td>LLaMA, Mistral, Qwen</td></tr>
+    <tr><td>ALiBi <span style="color:#94a3b8;">(2021)</span></td><td><span class="pill rel">Relative</span></td><td>Penalty on attention score</td><td>None</td><td>Strong by design</td><td>BLOOM, MPT</td></tr>
+  </tbody>
+</table>
+</div>
+
+<!-- 10. Worked example -->
+<div class="section-title fade-up"><i class="fas fa-vial"></i> Worked Example <span class="title-line"></span></div>
+<p class="fade-up">Sentence: <strong>"Transformers revolutionized NLP"</strong>. Click a word to see its embedding meet its position vector and become the final input.</p>
+<div class="fade-up">
+  <div class="stepper" id="stepper"></div>
+  <div class="vec-flow" id="vecFlow"></div>
+</div>
+
+<!-- 11. Common mistakes -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-triangle-exclamation"></i> Common Mistakes <span class="title-line"></span></div>
+<p class="fade-up" style="margin-bottom:1rem;">Tap a myth to see the fact.</p>
+<div class="fade-up" id="mythList"></div>
+
+<!-- Key takeaway -->
+<div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-key"></i> Key Takeaway <span class="title-line"></span></div>
+<div class="fade-up" style="background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e;">
+  <p style="font-weight:500; font-size:1.05rem;">
+    Self-attention is powerful but blind to order. Positional encoding gives every word a location signal - fixed sine waves, trainable vectors, rotations, or score penalties - so the model can finally tell "the cat chased the dog" apart from "the dog chased the cat."
+  </p>
+</div>
+
+</div><!-- /content -->
+</div><!-- /presentation-card -->
+
+<script>
+/* fade-up + draw-svg observer */
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold:0.15, rootMargin:"0px 0px -40px 0px" });
+document.querySelectorAll('.fade-up, .draw-svg').forEach(el=>observer.observe(el));
+
+/* ============ HEADER NAVIGATION ============ */
+const pages = [
+  {file:'Transformer_Architecture.html', name:'Lesson 01 - Transformer Architecture'},
+  {file:'Positional_Encoding.html', name:'Lesson 02 - Positional Encoding'},
+  {file:'Attention_Mechanisms_in_Transformers.html', name:'Lesson 03 - Attention Mechanisms'},
+  {file:'Residual_LayerNorm_FFN_AddNorm.html', name:'Lesson 04 - Residual Connections & LayerNorm'},
+  {file:'Chapter 08.html', name:'Chapter 08 - Distributed Representations'}
+];
+const currentFile = window.location.pathname.split('/').pop() || 'Positional_Encoding.html';
+let currentIndex = pages.findIndex(p => p.file === currentFile);
+if (currentIndex === -1) currentIndex = 1;
+
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+function updateNav(){
+  if (currentIndex > 0) {
+    prevBtn.href = pages[currentIndex - 1].file;
+    prevBtn.classList.remove('disabled');
+  } else {
+    prevBtn.classList.add('disabled');
+  }
+  
+  if (currentIndex < pages.length - 1) {
+    nextBtn.href = pages[currentIndex + 1].file;
+    nextBtn.classList.remove('disabled');
+  } else {
+    nextBtn.classList.add('disabled');
+  }
+}
+
+prevBtn.addEventListener('click', (e) => {
+  if (currentIndex === 0) e.preventDefault();
+});
+
+nextBtn.addEventListener('click', (e) => {
+  if (currentIndex === pages.length - 1) e.preventDefault();
+});
+
+updateNav();
+
+/* ---------- 1. token shuffle demo ---------- */
+const tokens = ["The","cat","chased","the","dog"];
+let order = [0,1,2,3,4];
+function renderTokens(){
+  const row = document.getElementById('tokenRow');
+  row.innerHTML = order.map(i=>`<span class="token-chip">${tokens[i]}</span>`).join('');
+}
+renderTokens();
+document.getElementById('shuffleBtn').addEventListener('click', ()=>{
+  for(let i=order.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [order[i],order[j]]=[order[j],order[i]]; }
+  renderTokens();
+});
+
+/* ---------- 2. requirement accordion ---------- */
+const requirements = [
+  {t:"Every position gets a different code", d:"If word 3 and word 40 end up with the same code, the model cannot tell them apart. This must stay true even for the longest sentence it will ever see."},
+  {t:"The same position always means the same code", d:"Position 7 should look the same whether the sentence has 10 words or 500. If the code depended on total length, the model would relearn everything for every new length."},
+  {t:"Values stay small and bounded", d:"The position code is added onto the word's own vector. If it grew without limit, it would drown out the word's meaning completely."},
+  {t:"Distance should be easy to read", d:"What matters most is usually 'three words to the left', not 'this is word number 42'. A good code makes that gap simple to detect."},
+  {t:"It should stretch past the training length", d:"Train on 512 words, but sometimes run on 4,000. A position never seen in training should still get a sensible code - this is called extrapolation."},
+  {t:"It should be cheap and fully parallel", d:"All positions should be computable at once, instantly. Anything that runs step-by-step would cancel out the speed Transformers gained by dropping recurrence."}
+];
+const accWrap = document.getElementById('accordionReq');
+accWrap.innerHTML = requirements.map((r,i)=>`
+  <div class="accordion-item" data-i="${i}">
+    <div class="accordion-head"><span>${i+1}. ${r.t}</span><span class="plus"><i class="fas fa-plus"></i></span></div>
+    <div class="accordion-body"><p style="padding-top:0.6rem;">${r.d}</p></div>
+  </div>`).join('');
+accWrap.querySelectorAll('.accordion-item').forEach(item=>{
+  item.querySelector('.accordion-head').addEventListener('click', ()=>{
+    item.classList.toggle('open');
+  });
+});
+
+/* ---------- scheme comparison widget ---------- */
+const schemes = {
+  raw: {
+    values: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15],
+    good:false, title:"Unbounded",
+    text:"Position 500 adds 500 to a vector whose entries are near ±1. The word is erased and the network sees only an index. Training also becomes unstable."
+  },
+  idxlen: {
+    values:["0.00","0.07","0.13","0.20","0.27","0.33","0.40","0.47","0.53","0.60","0.67","0.73","0.80","0.87","0.93","1.00"],
+    good:false, title:"Length-dependent",
+    text:"Word 5 in a 10-word sentence gets 0.50, but word 5 in a 100-word sentence gets 0.05. The same word role gets a different code purely because of how long the sentence happens to be."
+  },
+  binary: {
+    values:["0000","0001","0010","0011","0100","0101","0110","0111","1000","1001","1010","1011","1100","1101","1110","1111"],
+    good:false, title:"Discontinuous",
+    text:"Going from position 7 (0111) to position 8 (1000) flips every bit at once. Neighboring positions can look completely different, and those hard 0/1 jumps are difficult for a smooth, gradient-based network to learn."
+  },
+  sinusoid: {
+    values:["0.00","0.84","0.91","0.14","-0.76","-0.96","-0.28","0.66","0.99","0.41","-0.54","-1.00","-0.54","0.42","0.99","0.65"],
+    good:true, title:"This works",
+    text:"Values stay bounded between -1 and 1, change smoothly from one position to the next, and mixing several frequencies makes every position unique - even ones never seen in training. This is what Transformers actually use."
+  }
+};
+const posGrid = document.getElementById('posGrid');
+const schemeAlert = document.getElementById('schemeAlert');
+const schemeAlertTitle = document.getElementById('schemeAlertTitle');
+const schemeAlertText = document.getElementById('schemeAlertText');
+function renderScheme(key){
+  const s = schemes[key];
+  posGrid.innerHTML = s.values.map((v,i)=>`<div class="pos-box">${v}</div>`).join('');
+  schemeAlertTitle.textContent = s.title;
+  schemeAlertText.textContent = s.text;
+  schemeAlert.classList.toggle('good', s.good);
+}
+renderScheme('raw');
+document.querySelectorAll('.scheme-tab').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.scheme-tab').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderScheme(btn.dataset.scheme);
+  });
+});
+
+/* ---------- 5. tabs ---------- */
+const tabBtns = document.querySelectorAll('#whyTabs .tab-btn');
+tabBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    tabBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.remove('active'));
+    document.querySelector(`.tab-panel[data-panel="${btn.dataset.tab}"]`).classList.add('active');
+  });
+});
+
+/* ---------- 10. worked example stepper ---------- */
+const worked = [
+  {word:"Transformers", emb:"[0.20, 0.40]", pos:"[0.00, 1.00]", res:"[0.20, 1.40]"},
+  {word:"revolutionized", emb:"[0.80, 0.10]", pos:"[0.84, 0.54]", res:"[1.64, 0.64]"},
+  {word:"NLP", emb:"[0.50, 0.70]", pos:"[0.91, -0.41]", res:"[1.41, 0.29]"}
+];
+const stepperEl = document.getElementById('stepper');
+stepperEl.innerHTML = worked.map((w,i)=>`<button class="step-btn ${i===0?'active':''}" data-i="${i}">${w.word}</button>`).join('');
+function renderVecFlow(i){
+  const w = worked[i];
+  document.getElementById('vecFlow').innerHTML = `
+    <div class="vec-box"><h5>Word Embedding</h5><div class="val">${w.emb}</div></div>
+    <span class="vec-op">+</span>
+    <div class="vec-box"><h5>Position Vector</h5><div class="val">${w.pos}</div></div>
+    <span class="vec-op">=</span>
+    <div class="vec-box result"><h5>Final Input</h5><div class="val">${w.res}</div></div>`;
+}
+renderVecFlow(0);
+stepperEl.querySelectorAll('.step-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    stepperEl.querySelectorAll('.step-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderVecFlow(Number(btn.dataset.i));
+  });
+});
+
+/* ---------- 11. myths ---------- */
+const myths = [
+  {m:"Positional encoding is a one-hot vector.", f:"No - it's a dense vector, the same width as the word embedding. A one-hot code would give each position a unique tag but no sense of distance, no bounded values, and a hard cap on sentence length."},
+  {m:"The number 10000 is the vocabulary size.", f:"No - 10000 is just the base that spreads the wave speeds apart. It has nothing to do with vocabulary. Some long-context models raise it to 500,000+ to stretch the waves further."},
+  {m:"Adding the position vector destroys the word's meaning.", f:"No - word vectors are scaled up (×√d) before adding, so they stay much larger than the wave, which never leaves the range -1 to 1. The word still dominates; position only nudges it."},
+  {m:"RoPE adds a vector to the input, like sinusoidal encoding does.", f:"No - RoPE never touches the input. It rotates the Query and Key vectors inside every attention layer instead, and leaves the Value vectors untouched."},
+  {m:"A relative encoding means the model has no idea of absolute position.", f:"Not quite - a causal model already knows how many words came before it, just from what it's allowed to look at. Some absolute information always leaks through, even without an explicit code for it."},
+  {m:"Making a longer context window just means raising max_len.", f:"No - a bigger number alone doesn't teach the model what those new positions mean. Without extra scaling or fine-tuning, quality usually collapses once you go past the length it was trained on."}
+];
+const mythWrap = document.getElementById('mythList');
+mythWrap.innerHTML = myths.map((m,i)=>`
+  <div class="myth-item" data-i="${i}">
+    <div class="myth-head"><i class="fas fa-circle-question"></i> "${m.m}"</div>
+    <div class="myth-body"><p style="padding-top:0.5rem;"><span class="fact-tag">Fact:</span> ${m.f}</p></div>
+  </div>`).join('');
+mythWrap.querySelectorAll('.myth-item').forEach(item=>{
+  item.querySelector('.myth-head').addEventListener('click', ()=> item.classList.toggle('open'));
+});
+</script>
+</body>
+</html>

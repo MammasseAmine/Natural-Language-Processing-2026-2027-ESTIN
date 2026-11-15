@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 08 – Attention Mechanisms in Transformers</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+        font-family: 'Inter', sans-serif;
+        background: #f4f7fc;
+        color: #1e293b;
+        min-height: 100vh;
+        line-height: 1.65;
+    }
+
+    .presentation-card {
+        width: 100%;
+        background: #ffffff;
+        box-shadow: 0 4px 24px rgba(0, 20, 40, 0.06);
+        overflow: hidden;
+    }
+
+    /* ---------- HEADER ---------- */
+    .hero {
+        background: linear-gradient(145deg, #0b2a4a 0%, #1a4a6e 100%);
+        padding: 2.2rem 3rem;
+        color: #fff;
+        text-align: center;
+        position: relative;
+    }
+    .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .hero .chapter-badge {
+        display: inline-block;
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(4px);
+        padding: 0.3rem 1.5rem;
+        border-radius: 100px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+        border: 1px solid rgba(255,255,255,0.15);
+        margin-top: 0.5rem;
+    }
+    .hero .sub {
+        margin-top: 0.9rem;
+        font-size: 0.95rem;
+        color: rgba(255,255,255,0.75);
+        max-width: 640px;
+        margin-left: auto;
+        margin-right: auto;
+    }
+    .hero-nav {
+        position: absolute; top: 50%; transform: translateY(-50%);
+        width: 3.2rem; height: 3.2rem; display: flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(255,255,255,0.3); border-radius: 50%; background: rgba(255,255,255,0.08);
+        color: #fff; font-size: 1.35rem; text-decoration: none; transition: background 0.2s ease, transform 0.2s ease;
+        cursor: pointer;
+    }
+    .hero-nav:hover { background: rgba(255,255,255,0.2); transform: translateY(-50%) scale(1.05); }
+    .hero-nav.disabled { background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.4); cursor: default; pointer-events: none; }
+    .hero-nav.prev { left: 1.2rem; }
+    .hero-nav.next { right: 1.2rem; }
+
+    /* progress bar */
+    .progress-wrap { position: sticky; top: 0; z-index: 50; height: 4px; background: #e6edf5; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg,#1a4a6e,#3b82c4); transition: width 0.1s linear; }
+
+    .content { padding: 2.5rem 3rem 3rem; width: 100%; }
+
+    .section-title {
+        font-size: 1.35rem;
+        font-weight: 700;
+        margin-bottom: 1.2rem;
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        color: #0b2a4a;
+    }
+    .section-title i { color: #1a4a6e; font-size: 1.4rem; width: 2rem; text-align: center; }
+    .title-line { flex: 1; height: 2px; background: linear-gradient(90deg, #dce5ef, transparent); margin-left: 0.5rem; }
+
+    .fade-up { opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.7s ease; }
+    .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+    .draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse {
+        stroke-dasharray: 1000; stroke-dashoffset: 1000; transition: stroke-dashoffset 1.5s ease-in-out;
+    }
+    .draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect, .draw-svg.visible line, .draw-svg.visible ellipse {
+        stroke-dashoffset: 0;
+    }
+
+    p { margin-bottom: 0.9rem; }
+    strong { color: #0b2a4a; }
+
+    .callout {
+        background: #e6f0fa;
+        border-radius: 1rem;
+        padding: 1.3rem 1.5rem;
+        border-left: 5px solid #1a4a6e;
+        margin: 1.2rem 0 1.6rem;
+    }
+    .callout.warn { background: #fef9f0; border-left-color: #c98a1f; }
+    .callout p { margin-bottom: 0; }
+
+    .formula-box {
+        background: #0b2a4a;
+        color: #eaf2fb;
+        border-radius: 0.9rem;
+        padding: 1.2rem 1.6rem;
+        font-family: 'Cambria Math', Georgia, serif;
+        font-size: 1.15rem;
+        text-align: center;
+        margin: 1.2rem 0 1.6rem;
+        letter-spacing: 0.3px;
+    }
+    .formula-box small { display: block; font-family: 'Inter', sans-serif; color: #9fc0e0; font-size: 0.78rem; margin-top: 0.4rem; letter-spacing: 0.4px; }
+
+    /* ---------- WORKED EXAMPLE ---------- */
+    .worked-example { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.7rem; margin: 0 0 1.2rem; }
+    .we-progress { display: flex; gap: 5px; margin-bottom: 1.5rem; }
+    .we-seg { flex: 1; height: 5px; border-radius: 4px; background: #e2e9f2; transition: background 0.3s; }
+    .we-seg.done { background: #1a4a6e; }
+    .we-seg.current { background: #3b82c4; }
+    .we-title { font-size: 1.05rem; color: #0b2a4a; margin-bottom: 0.5rem; font-weight: 700; }
+    .we-desc { font-size: 0.92rem; color: #334155; margin-bottom: 1.2rem; }
+    .we-tables { display: flex; flex-wrap: wrap; gap: 1.3rem; margin-bottom: 0.3rem; }
+    .we-table-wrap { flex: 1; min-width: 190px; }
+    .we-table-label { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.6px; color: #8fa5bd; font-weight: 700; margin-bottom: 0.5rem; }
+    table.we-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: #fff; border-radius: 0.6rem; overflow: hidden; }
+    table.we-table th { background: #eef3fa; color: #0b2a4a; padding: 0.45rem 0.5rem; text-align: center; font-weight: 700; font-size: 0.8rem; }
+    table.we-table td { padding: 0.45rem 0.5rem; text-align: center; border-bottom: 1px solid #eceff5; }
+    table.we-table td.row-label { text-align: left; font-weight: 700; color: #0b2a4a; background: #f8faff; padding-left: 0.7rem; }
+    table.we-table td.muted { color: #c7d0da; }
+    table.we-table td.strong-cell { font-weight: 700; color: #1a4a6e; }
+    .we-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 1.5rem; gap: 1rem; flex-wrap: wrap; }
+    .we-btn {
+        border: 1px solid #c7d8ea; background: #fff; color: #1a4a6e; font-weight: 600; font-size: 0.85rem;
+        padding: 0.55rem 1.1rem; border-radius: 0.6rem; cursor: pointer; display: inline-flex; align-items: center; gap: 0.5rem; transition: all 0.2s;
+    }
+    .we-btn:hover:not(:disabled) { background: #eef3fa; }
+    .we-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .we-btn.primary { background: #0b2a4a; color: #fff; border-color: #0b2a4a; }
+    .we-btn.primary:hover:not(:disabled) { background: #1a4a6e; }
+    .we-counter { font-size: 0.82rem; color: #8fa5bd; font-weight: 600; }
+
+    /* ---------- SCALING DEMO ---------- */
+    .scale-demo { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.6rem; margin: 0 0 1.6rem; }
+    .scale-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.4rem; margin-bottom: 1.4rem; }
+    .scale-slider-wrap { display: flex; flex-direction: column; gap: 0.4rem; min-width: 220px; }
+    .scale-slider-wrap label { font-size: 0.88rem; color: #0b2a4a; font-weight: 600; }
+    .scale-slider-wrap input[type="range"] { accent-color: #1a4a6e; width: 100%; }
+    #regenBtn { display: inline-flex; align-items: center; gap: 0.5rem; }
+    .scale-compare { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+    .scale-col { flex: 1; min-width: 260px; background: #fff; border: 1px solid #e9edf2; border-radius: 0.9rem; padding: 1.1rem; }
+    .scale-col h4 { font-size: 0.92rem; color: #0b2a4a; margin-bottom: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
+    .score-bars { display: flex; align-items: flex-end; gap: 0.6rem; height: 130px; padding: 0 0.2rem; }
+    .bar-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 0.35rem; }
+    .bar-item .bar { width: 100%; border-radius: 0.3rem 0.3rem 0 0; background: linear-gradient(180deg,#3b82c4,#0b2a4a); transition: height 0.45s cubic-bezier(.2,.8,.2,1); min-height: 2px; }
+    .bar-item .bar-pct { font-size: 0.72rem; font-weight: 700; color: #0b2a4a; }
+    .bar-item .bar-label { font-size: 0.68rem; color: #8fa5bd; }
+    .scale-stats { margin-top: 1rem; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.85rem; }
+    .scale-stats .stat-row { display: flex; justify-content: space-between; }
+    .scale-stats .stat-row span:last-child { font-weight: 700; color: #0b2a4a; }
+    .gradient-badge { display: inline-block; margin-top: 0.5rem; padding: 0.25rem 0.7rem; border-radius: 20px; font-size: 0.76rem; font-weight: 700; }
+    .gradient-badge.dead { background: #f6dede; color: #b23b3b; }
+    .gradient-badge.alive { background: #d9ecdf; color: #1f7a44; }
+
+    /* ---------- WORD SENTENCE DEMO ---------- */
+    .sentence-demo {
+        background: #f8faff;
+        border: 1px solid #e9edf2;
+        border-radius: 1rem;
+        padding: 1.6rem;
+        margin: 1.2rem 0 1.6rem;
+        text-align: center;
+    }
+    .sentence { font-size: 1.3rem; font-weight: 600; line-height: 2.4; }
+    .word {
+        display: inline-block;
+        padding: 0.15rem 0.5rem;
+        margin: 0.1rem;
+        border-radius: 0.5rem;
+        cursor: pointer;
+        transition: background 0.25s, color 0.25s, transform 0.15s;
+        color: #334155;
+    }
+    .word:hover { background: #dce8f7; transform: translateY(-1px); }
+    .word.selected { background: #0b2a4a; color: #fff; }
+    .hint { font-size: 0.85rem; color: #6b8299; margin-top: 0.6rem; }
+    .attn-readout { margin-top: 1.1rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+    .attn-chip {
+        display: flex; align-items: center; gap: 0.5rem;
+        background: #fff; border: 1px solid #dce5ef; border-radius: 30px;
+        padding: 0.3rem 0.9rem; font-size: 0.85rem; font-weight: 500;
+    }
+    .attn-bar { width: 60px; height: 8px; border-radius: 10px; background: #e6edf5; overflow: hidden; }
+    .attn-bar span { display: block; height: 100%; background: linear-gradient(90deg,#1a4a6e,#3b82c4); border-radius: 10px; transition: width 0.4s ease; }
+
+    /* ---------- QKV CARDS ---------- */
+    .qkv-grid { display: flex; flex-wrap: wrap; gap: 1.2rem; margin: 1.2rem 0 1.6rem; }
+    .qkv-card {
+        flex: 1; min-width: 220px; background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem;
+        padding: 1.3rem; cursor: pointer; transition: box-shadow 0.25s, border-color 0.25s;
+    }
+    .qkv-card:hover { box-shadow: 0 6px 18px rgba(11,42,74,0.08); border-color: #c7d8ea; }
+    .qkv-card .tag { font-size: 1.6rem; font-weight: 700; color: #1a4a6e; }
+    .qkv-card h4 { margin: 0.4rem 0 0.5rem; color: #0b2a4a; }
+    .qkv-card p { font-size: 0.9rem; margin-bottom: 0; max-height: 0; overflow: hidden; transition: max-height 0.35s ease, margin 0.35s ease; }
+    .qkv-card.open p { max-height: 220px; margin-top: 0.4rem; }
+    .qkv-card .toggle-hint { font-size: 0.78rem; color: #8fa5bd; }
+
+    /* ---------- COMPARISON / GRID ---------- */
+    .comparison-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.2rem 0 1.6rem; }
+    .comp-col { flex: 1; min-width: 260px; background: #f8faff; border-radius: 1rem; padding: 1.4rem; border: 1px solid #e9edf2; }
+    .comp-col h3 { font-weight: 700; color: #0b2a4a; margin-bottom: 0.7rem; display: flex; align-items: center; gap: 0.4rem; }
+    .comp-col ul { list-style: none; padding: 0; }
+    .comp-col li { padding: 0.4rem 0; border-bottom: 1px solid #eceff5; display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.92rem; }
+    .comp-col li i { color: #1a4a6e; width: 1.2rem; text-align: center; }
+
+    /* ---------- MASK DEMO ---------- */
+    .mask-demo { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.6rem; margin: 1.2rem 0 1.6rem; }
+    .mask-toggle { display: flex; justify-content: center; gap: 0.6rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+    .mask-btn {
+        border: 1px solid #c7d8ea; background: #fff; color: #1a4a6e; font-weight: 600; font-size: 0.85rem;
+        padding: 0.5rem 1.1rem; border-radius: 30px; cursor: pointer; transition: all 0.2s;
+    }
+    .mask-btn.active { background: #0b2a4a; color: #fff; border-color: #0b2a4a; }
+    .mask-grid-wrap { display: flex; justify-content: center; }
+    .mask-grid { display: grid; grid-template-columns: 70px repeat(4, 60px); gap: 4px; }
+    .mask-cell {
+        height: 46px; display: flex; align-items: center; justify-content: center;
+        border-radius: 0.4rem; font-size: 0.85rem; font-weight: 600; transition: background 0.3s, color 0.3s;
+    }
+    .mask-head { background: transparent; color: #0b2a4a; font-weight: 700; }
+    .mask-row-label { background: transparent; color: #0b2a4a; justify-content: flex-start; padding-left: 0.4rem; }
+    .mask-cell.visible-cell { background: #d9ecdf; color: #1f7a44; }
+    .mask-cell.blocked-cell { background: #f6dede; color: #b23b3b; }
+    .mask-caption { text-align: center; font-size: 0.85rem; color: #5f7d97; margin-top: 1rem; font-style: italic; }
+
+    /* ---------- HEAD SPECIALISATION ---------- */
+    .head-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1.2rem; }
+    .head-tab {
+        border: 1px solid #c7d8ea; background: #fff; color: #1a4a6e; font-weight: 600; font-size: 0.85rem;
+        padding: 0.5rem 1rem; border-radius: 30px; cursor: pointer; transition: all 0.2s;
+    }
+    .head-tab.active { background: #1a4a6e; color: #fff; border-color: #1a4a6e; }
+    .head-panel { display: none; background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.4rem; }
+    .head-panel.active { display: block; }
+    .head-panel .sentence { font-size: 1.1rem; }
+
+    /* ---------- ACCORDION ---------- */
+    .accordion-item { border: 1px solid #e9edf2; border-radius: 0.9rem; margin-bottom: 0.7rem; overflow: hidden; background: #f8faff; }
+    .accordion-header {
+        display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+        padding: 1rem 1.3rem; cursor: pointer; font-weight: 600; color: #0b2a4a;
+    }
+    .accordion-header i.fa-chevron-down { transition: transform 0.3s; color: #1a4a6e; }
+    .accordion-item.open .accordion-header i.fa-chevron-down { transform: rotate(180deg); }
+    .accordion-body { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+    .accordion-item.open .accordion-body { max-height: 400px; }
+    .accordion-body-inner { padding: 0 1.3rem 1.2rem; font-size: 0.92rem; color: #334155; }
+    .accordion-badge { font-size: 0.72rem; background: #dce8f7; color: #1a4a6e; padding: 0.15rem 0.6rem; border-radius: 20px; font-weight: 700; margin-left: 0.5rem; }
+
+    /* ---------- TABLE ---------- */
+    table.info-table { width: 100%; border-collapse: collapse; margin: 1.2rem 0 1.6rem; font-size: 0.9rem; }
+    table.info-table th { background: #0b2a4a; color: #fff; padding: 0.7rem 0.9rem; text-align: left; }
+    table.info-table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid #eceff5; }
+    table.info-table tr:nth-child(even) td { background: #f8faff; }
+
+    /* ---------- QUIZ ---------- */
+    .quiz-box { background: #f0f6fe; border-radius: 1rem; padding: 1.4rem; margin: 1.2rem 0 1.6rem; }
+    .quiz-q { font-weight: 600; color: #0b2a4a; margin-bottom: 0.8rem; }
+    .quiz-options { display: flex; flex-direction: column; gap: 0.5rem; }
+    .quiz-opt {
+        text-align: left; background: #fff; border: 1px solid #dce5ef; border-radius: 0.7rem;
+        padding: 0.6rem 0.9rem; cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
+    }
+    .quiz-opt.correct { background: #d9ecdf; border-color: #1f7a44; color: #1f7a44; font-weight: 600; }
+    .quiz-opt.wrong { background: #f6dede; border-color: #b23b3b; color: #b23b3b; }
+    .quiz-feedback { margin-top: 0.7rem; font-size: 0.87rem; color: #1a4a6e; min-height: 1.2em; }
+
+    /* ---------- MODEL PICKER ---------- */
+    .model-pills { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; margin-bottom: 1.1rem; }
+    .model-pill { border: 1px solid #c7d8ea; background: #fff; color: #1a4a6e; font-weight: 600; font-size: 0.83rem; padding: 0.45rem 1rem; border-radius: 30px; cursor: pointer; }
+    .model-pill.active { background: #1a4a6e; color: #fff; }
+    .model-detail { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem; font-size: 0.92rem; }
+
+    @media (max-width: 768px) {
+        .hero { padding: 1.8rem 1.5rem; }
+        .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+        .content { padding: 1.8rem 1.5rem; }
+        .mask-grid { grid-template-columns: 56px repeat(4, 48px); }
+        .mask-cell { height: 40px; font-size: 0.75rem; }
+        .hero-nav { width: 2.6rem; height: 2.6rem; font-size: 1.1rem; }
+        .hero-nav.prev { left: 0.65rem; }
+        .hero-nav.next { right: 0.65rem; }
+    }
+</style>
+</head>
+<body>
+
+<div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+
+<div class="presentation-card">
+
+    <header class="hero">
+        <a class="hero-nav prev" id="prevBtn" href="#" aria-label="Previous lesson" title="Previous lesson"><i class="fas fa-chevron-left"></i></a>
+        <a class="hero-nav next" id="nextBtn" href="#" aria-label="Next lesson" title="Next lesson"><i class="fas fa-chevron-right"></i></a>
+        <h1>Attention Mechanisms in Transformers</h1>
+        <div class="chapter-badge">Every word decides who it listens to. Click things, drag nothing – just explore.</div>
+    </header>
+
+    <div class="content">
+
+        <!-- 1. Self-Attention -->
+        <div class="section-title fade-up"><i class="fas fa-eye"></i> What Self-Attention Does<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p><strong>Self-attention</strong> lets every word in a sentence look at every other word and decide which ones matter to it. Old models (RNNs) read one word at a time, left to right, and slowly lost track of far-away words. Transformers read all words <strong>at once</strong> and let attention find the links directly – no matter the distance.</p>
+        </div>
+
+        <div class="sentence-demo fade-up">
+            <div class="sentence" id="sentence1">
+                <span class="word" data-w="The">The</span>
+                <span class="word" data-w="animal">animal</span>
+                <span class="word" data-w="didn't">didn't</span>
+                <span class="word" data-w="cross">cross</span>
+                <span class="word" data-w="the">the</span>
+                <span class="word" data-w="street">street</span>
+                <span class="word" data-w="because">because</span>
+                <span class="word" data-w="it">it</span>
+                <span class="word" data-w="was">was</span>
+                <span class="word" data-w="too">too</span>
+                <span class="word" data-w="tired">tired</span>
+            </div>
+            <p class="hint"><i class="fas fa-hand-pointer"></i> Click any word to see what it pays attention to</p>
+            <div class="attn-readout" id="attnReadout1"></div>
+        </div>
+        <div class="callout fade-up">
+            <p>Click <strong>"it"</strong> above. It reaches nine words back and locks onto <strong>"animal"</strong> – one direct comparison, no memory chain, no distance penalty. That single jump is the whole reason Transformers replaced RNNs.</p>
+        </div>
+
+        <!-- 2. Query Key Value -->
+        <div class="section-title fade-up"><i class="fas fa-key"></i> Query, Key, Value – One Word, Three Jobs<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Every word starts as one vector. Self-attention turns it into <strong>three</strong> different vectors, each built with its own learned matrix. Click a card to see the job.</p>
+        </div>
+        <div class="qkv-grid fade-up" id="qkvGrid">
+            <div class="qkv-card" data-card="q">
+                <div class="tag">Q</div>
+                <h4>Query – "What am I looking for?"</h4>
+                <p>The word sends out a question. The verb "sat" sends a query that basically means: <em>where is my subject?</em> Only the word doing the asking uses this vector.</p>
+                <div class="toggle-hint">tap to expand</div>
+            </div>
+            <div class="qkv-card" data-card="k">
+                <div class="tag">K</div>
+                <h4>Key – "What do I advertise?"</h4>
+                <p>A label a word offers to everyone else: <em>"I am a singular animate noun."</em> Keys get compared against queries – they're never handed back as output.</p>
+                <div class="toggle-hint">tap to expand</div>
+            </div>
+            <div class="qkv-card" data-card="v">
+                <div class="tag">V</div>
+                <h4>Value – "What do I actually give?"</h4>
+                <p>The real content that gets blended into the answer. This is the only one of the three that leaves the layer.</p>
+                <div class="toggle-hint">tap to expand</div>
+            </div>
+        </div>
+        <div class="callout fade-up">
+            <p><strong>Why not use one vector for all three?</strong> If Q and K were the same, the score between "sat" and "cat" would equal the score between "cat" and "sat" – but language isn't symmetric. A word strongly needs its subject; the subject barely needs it back. Splitting Q and K breaks that symmetry, and splitting V separates <em>being found</em> from <em>what gets delivered</em>.</p>
+        </div>
+
+        <!-- 3. Scaled dot product -->
+        <div class="section-title fade-up"><i class="fas fa-calculator"></i> Scaled Dot-Product Attention<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Once every word has a Q, K and V, one formula computes how much attention flows between all of them:</p>
+        </div>
+        <div class="formula-box fade-up">
+            Attention(Q, K, V) = softmax( QKᵀ / √d<sub>k</sub> ) · V
+            <small>Q · Kᵀ = raw similarity – softmax = turns it into a 0–1 focus budget – · V = mixes in the content</small>
+        </div>
+
+        <div class="comparison-grid fade-up">
+            <div class="comp-col"><h3><i class="fas fa-1"></i> Similarity</h3><p style="font-size:0.9rem;">Scores = Q · Kᵀ<br>Every query is compared against every key. High score = strong match.</p></div>
+            <div class="comp-col"><h3><i class="fas fa-2"></i> Scaling</h3><p style="font-size:0.9rem;">Scores ÷ √d<sub>k</sub><br>Keeps the numbers from exploding as vectors get longer.</p></div>
+            <div class="comp-col"><h3><i class="fas fa-3"></i> Softmax</h3><p style="font-size:0.9rem;">Weights = softmax(Scores)<br>Turns raw numbers into a focus budget that adds up to 1.</p></div>
+            <div class="comp-col"><h3><i class="fas fa-4"></i> Mix</h3><p style="font-size:0.9rem;">Output = Weights × V<br>Each word's new meaning is a blend of everyone else's value.</p></div>
+        </div>
+
+        <div class="callout fade-up">
+            <p><i class="fas fa-lightbulb" style="color:#c98a1f;"></i> <strong>Why divide by √d<sub>k</sub> at all?</strong> If Q and K entries are random with variance 1, their dot product has variance d<sub>k</sub> – so with d<sub>k</sub> = 64 the raw scores can hit ±8 before the model has learned anything. Softmax then saturates: one word grabs almost all the attention, everyone else gets almost none, and the gradient collapses to zero. Dividing by √d<sub>k</sub> keeps the scores calm enough for learning to actually start.</p>
+        </div>
+
+        <div class="scale-demo fade-up">
+            <div class="scale-controls">
+                <div class="scale-slider-wrap">
+                    <label for="dkSlider">head dimension d<sub>k</sub> = <strong id="dkValue">64</strong></label>
+                    <input type="range" id="dkSlider" min="1" max="256" value="64">
+                </div>
+                <button class="mask-btn active" id="regenBtn" style="border-radius:0.6rem;"><i class="fas fa-dice"></i> New random Q·K scores</button>
+            </div>
+
+            <div class="scale-compare">
+                <div class="scale-col">
+                    <h4><i class="fas fa-triangle-exclamation" style="color:#b23b3b;"></i> Before scaling – raw QKᵀ</h4>
+                    <div class="score-bars" id="rawBars"></div>
+                    <div class="scale-stats" id="rawStats"></div>
+                </div>
+                <div class="scale-col">
+                    <h4><i class="fas fa-circle-check" style="color:#1f7a44;"></i> After scaling – QKᵀ / √d<sub>k</sub></h4>
+                    <div class="score-bars" id="scaledBars"></div>
+                    <div class="scale-stats" id="scaledStats"></div>
+                </div>
+            </div>
+            <p class="mask-caption">Each bar is one candidate word's softmax weight for the same query. Drag the slider up and re-roll – watch the "before" column collapse onto a single word while "after" stays usable.</p>
+        </div>
+
+        <!-- 4. Multi-head -->
+        <div class="section-title fade-up"><i class="fas fa-layer-group"></i> Multi-Head Self-Attention<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>One attention pass can only focus on one kind of pattern at a time. Take: <em>"The bank approved the loan near the river bank."</em> A single head struggles to track grammar, meaning, and word-sense all together. So Transformers run several attention operations <strong>in parallel</strong> – usually 8 or 12 – each in its own smaller subspace, then glue the results back together.</p>
+        </div>
+        <div class="formula-box fade-up">
+            MultiHead(Q,K,V) = Concat(head₁, …, head<sub>h</sub>) · W<sup>O</sup>
+            <small>head<sub>i</sub> = Attention(QW<sub>i</sub><sup>Q</sup>, KW<sub>i</sub><sup>K</sup>, VW<sub>i</sub><sup>V</sup>)</small>
+        </div>
+
+        <div class="fade-up">
+            <div class="head-tabs">
+                <button class="head-tab active" data-head="1">Head 1</button>
+                <button class="head-tab" data-head="2">Head 2</button>
+                <button class="head-tab" data-head="3">Head 3</button>
+                <button class="head-tab" data-head="4">Head 4</button>
+            </div>
+            <div class="head-panel active" data-panel="1">
+                <p><i class="fas fa-link" style="color:#1a4a6e;"></i> <strong>Subject–verb relations.</strong> This head links doer to action.</p>
+                <div class="sentence"><span class="word" style="background:#dce8f7;">The</span> <span class="word" style="background:#0b2a4a;color:#fff;">cat</span> <span class="word">quickly</span> <span class="word" style="background:#0b2a4a;color:#fff;">sat</span> <span class="word">down</span></div>
+            </div>
+            <div class="head-panel" data-panel="2">
+                <p><i class="fas fa-user-friends" style="color:#1a4a6e;"></i> <strong>Pronoun resolution.</strong> This head links pronouns to what they refer to.</p>
+                <div class="sentence"><span class="word" style="background:#0b2a4a;color:#fff;">The</span> <span class="word" style="background:#0b2a4a;color:#fff;">trophy</span> <span class="word">didn't fit because</span> <span class="word" style="background:#dce8f7;">it</span> <span class="word">was too big</span></div>
+            </div>
+            <div class="head-panel" data-panel="3">
+                <p><i class="fas fa-arrows-left-right" style="color:#1a4a6e;"></i> <strong>Long-range dependency.</strong> This head connects words far apart in the sentence.</p>
+                <div class="sentence"><span class="word" style="background:#0b2a4a;color:#fff;">Animal</span> <span class="word">didn't cross the street because it was</span> <span class="word" style="background:#dce8f7;">tired</span></div>
+            </div>
+            <div class="head-panel" data-panel="4">
+                <p><i class="fas fa-shapes" style="color:#1a4a6e;"></i> <strong>Semantic similarity.</strong> This head groups words with related meaning.</p>
+                <div class="sentence"><span class="word" style="background:#0b2a4a;color:#fff;">bank</span> <span class="word">approved the</span> <span class="word" style="background:#0b2a4a;color:#fff;">loan</span> <span class="word">near the river</span> <span class="word" style="background:#dce8f7;">bank</span></div>
+            </div>
+        </div>
+        <p class="hint fade-up" style="text-align:center;">No one designs these patterns – they emerge automatically from training on next-word prediction.</p>
+
+        <!-- 5. Masked -->
+        <div class="section-title fade-up"><i class="fas fa-eye-slash"></i> Masked Self-Attention<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>A <strong>decoder</strong> writes text one word at a time, left to right. During training we still feed it the whole sentence at once for speed – so it must be physically stopped from peeking at future words. That block is the <strong>causal mask</strong>: every future score is set to −∞ before softmax, so it becomes exactly 0 after.</p>
+        </div>
+
+        <div class="mask-demo fade-up">
+            <div class="mask-toggle">
+                <button class="mask-btn active" data-mode="masked">Masked (Decoder / GPT)</button>
+                <button class="mask-btn" data-mode="full">Full Self-Attention (Encoder / BERT)</button>
+            </div>
+            <div class="mask-grid-wrap">
+                <div class="mask-grid" id="maskGrid"></div>
+            </div>
+            <p class="mask-caption" id="maskCaption">Green = can look. Red = blocked. Row = the word deciding. Column = the word it's checking.</p>
+        </div>
+        <div class="callout warn fade-up">
+            <p><strong>Why −∞ and not just zeroing weights after softmax?</strong> If you zero weights after the softmax, the row no longer sums to 1 – the output vector silently shrinks. Setting the score to −∞ <em>before</em> softmax means blocked words contribute exactly nothing, and softmax renormalises the rest on its own. GPT and LLaMA use this mask. BERT skips it entirely and lets every word see every other word – that's why BERT is good at understanding text but can't generate it one word at a time.</p>
+        </div>
+
+        <!-- Worked example -->
+        <div class="section-title fade-up"><i class="fas fa-pen"></i> Worked Example: Three Words, By Hand<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Sentence: <strong>"the cat sat"</strong>. We use d<sub>model</sub> = 4 and d<sub>k</sub> = d<sub>v</sub> = 2 so every number fits on the page. The weight matrices are hand-chosen, not trained – but chosen so the result stays readable. Step through it once with a pen.</p>
+        </div>
+
+        <div class="worked-example fade-up">
+            <div class="we-progress" id="weProgress"></div>
+            <div class="we-body">
+                <h4 class="we-title" id="weTitle"></h4>
+                <p class="we-desc" id="weDesc"></p>
+                <div class="we-tables" id="weTables"></div>
+            </div>
+            <div class="we-nav">
+                <button class="we-btn" id="wePrev"><i class="fas fa-arrow-left"></i> Previous</button>
+                <span class="we-counter" id="weCounter">step 1 of 8</span>
+                <button class="we-btn primary" id="weNext">Next step <i class="fas fa-arrow-right"></i></button>
+            </div>
+        </div>
+        <div class="callout fade-up" id="weInsight" style="border-left-color:#1f7a44;background:#eaf7ee;"></div>
+
+        <!-- 6. Cross attention -->
+        <div class="section-title fade-up"><i class="fas fa-arrow-right-arrow-left"></i> Cross-Attention<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Self-attention lets a sequence understand <em>itself</em>. Cross-attention lets one sequence understand <em>another</em> one – the bridge between an encoder and a decoder, used heavily in translation.</p>
+        </div>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col"><h3><i class="fas fa-question"></i> Query</h3><p style="font-size:0.9rem;">Comes from the <strong>Decoder</strong>. "I'm generating the word 'chat' – what should I look at?"</p></div>
+            <div class="comp-col"><h3><i class="fas fa-tags"></i> Key</h3><p style="font-size:0.9rem;">Comes from the <strong>Encoder</strong>. Labels of every input word, already fully processed.</p></div>
+            <div class="comp-col"><h3><i class="fas fa-box"></i> Value</h3><p style="font-size:0.9rem;">Also from the <strong>Encoder</strong>. The actual meaning that gets pulled into the output.</p></div>
+        </div>
+
+        <div class="sentence-demo fade-up">
+            <p style="font-weight:600;color:#0b2a4a;margin-bottom:0.6rem;">French input (encoder): <span style="color:#1a4a6e;">Le chat est noir</span></p>
+            <p style="margin-bottom:1rem;">English output (decoder), one word at a time – click a word being generated:</p>
+            <div class="sentence" id="sentence2">
+                <span class="word" data-eng="The">The</span>
+                <span class="word" data-eng="cat">cat</span>
+                <span class="word" data-eng="is">is</span>
+                <span class="word" data-eng="black">black</span>
+            </div>
+            <div class="attn-readout" id="attnReadout2"></div>
+            <p class="hint">No masking needed here – the encoder has already seen the full French sentence.</p>
+        </div>
+
+        <!-- 7. comparison table -->
+        <div class="section-title fade-up"><i class="fas fa-table"></i> The Three Attentions, Side by Side<span class="title-line"></span></div>
+        <table class="info-table fade-up">
+            <tr><th>Type</th><th>Query from</th><th>Key / Value from</th><th>Masked?</th><th>Found in</th></tr>
+            <tr><td><strong>Self-Attention</strong></td><td>same sequence</td><td>same sequence</td><td>No</td><td>Encoder</td></tr>
+            <tr><td><strong>Masked Self-Attention</strong></td><td>same sequence</td><td>same sequence</td><td>Yes – past only</td><td>Decoder (1st layer)</td></tr>
+            <tr><td><strong>Cross-Attention</strong></td><td>decoder</td><td>encoder</td><td>No</td><td>Decoder (2nd layer)</td></tr>
+        </table>
+
+        <!-- 8. Modern developments accordion -->
+        <div class="section-title fade-up"><i class="fas fa-microchip"></i> What Changed Since 2017<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>The formula itself never changed. Everything around it was rebuilt so it could survive very long sequences. Tap each one to expand.</p>
+        </div>
+        <div class="fade-up" id="accordion">
+            <div class="accordion-item">
+                <div class="accordion-header"><span>Multi-Query Attention (MQA)<span class="accordion-badge">PaLM, Falcon</span></span><i class="fas fa-chevron-down"></i></div>
+                <div class="accordion-body"><div class="accordion-body-inner">All heads share one Key and one Value; only the Query stays per-head. Quality drops a little, but the memory needed during generation (the KV-cache) shrinks by a factor equal to the number of heads.</div></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span>Grouped-Query Attention (GQA)<span class="accordion-badge">Llama 2/3, Mistral</span></span><i class="fas fa-chevron-down"></i></div>
+                <div class="accordion-body"><div class="accordion-body-inner">The compromise that won. Heads are split into small groups; each group shares one Key/Value pair. Most of the memory saving of MQA, almost none of the quality loss. This is the current industry standard.</div></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span>FlashAttention<span class="accordion-badge">engineering, not maths</span></span><i class="fas fa-chevron-down"></i></div>
+                <div class="accordion-body"><div class="accordion-body-inner">Same exact formula, computed differently: the big attention matrix is never fully written to GPU memory – it's built tile by tile in fast on-chip memory. Same output, 2–4× faster, and it uses far less memory. This is what made 100k-token context windows practical.</div></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span>Sliding-Window / Sparse Attention<span class="accordion-badge">Mistral, Longformer</span></span><i class="fas fa-chevron-down"></i></div>
+                <div class="accordion-body"><div class="accordion-body-inner">Each word only looks at a nearby band of neighbours instead of the whole sequence. Stack enough layers and the effective reach still grows with depth, at a fraction of the cost.</div></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span>Attention Sinks<span class="accordion-badge">StreamingLLM</span></span><i class="fas fa-chevron-down"></i></div>
+                <div class="accordion-body"><div class="accordion-body-inner">Models tend to dump a surprising amount of attention on the very first token, almost as a place to park unused budget. Removing it during long streaming breaks the model – keeping just a few "sink" tokens fixes it.</div></div>
+            </div>
+        </div>
+
+        <!-- 9. Model picker -->
+        <div class="section-title fade-up"><i class="fas fa-robot"></i> Attention in Real Models<span class="title-line"></span></div>
+        <div class="fade-up">
+            <div class="model-pills" id="modelPills">
+                <button class="model-pill active" data-model="gpt">GPT family</button>
+                <button class="model-pill" data-model="bert">BERT</button>
+                <button class="model-pill" data-model="t5">T5 / BART</button>
+                <button class="model-pill" data-model="llama">LLaMA</button>
+            </div>
+            <div class="model-detail" id="modelDetail"></div>
+        </div>
+
+        <!-- 10. quiz -->
+        <div class="section-title fade-up"><i class="fas fa-graduation-cap"></i> Quick Check<span class="title-line"></span></div>
+        <div class="quiz-box fade-up">
+            <div class="quiz-q">In cross-attention, where do the Key and Value vectors come from?</div>
+            <div class="quiz-options" id="quizOptions">
+                <button class="quiz-opt" data-correct="false">The Decoder's own previous layer</button>
+                <button class="quiz-opt" data-correct="true">The Encoder's final output</button>
+                <button class="quiz-opt" data-correct="false">A brand-new random matrix</button>
+            </div>
+            <div class="quiz-feedback" id="quizFeedback"></div>
+        </div>
+
+        <!-- Key takeaway -->
+        <div class="section-title fade-up" style="margin-top:1rem;"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+        <div class="callout fade-up">
+            <p style="font-weight:500;font-size:1.05rem;">Every word turns into a Query, a Key and a Value. Self-attention lets words check each other freely, the causal mask stops a decoder from cheating, and cross-attention lets a decoder borrow meaning from a separate encoder. One formula – <em>softmax(QKᵀ/√d<sub>k</sub>)V</em> – powers all three, and it hasn't changed since 2017. Everything newer (MQA, GQA, FlashAttention, sliding windows) is about making that same formula run faster on longer text, not replacing it.</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+const observerOptions = { threshold: 0.15, rootMargin: "0px 0px -50px 0px" };
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+}, observerOptions);
+document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+// ============ HEADER NAVIGATION ============
+const pages = [
+  {file:'Transformer_Architecture.html', name:'Lesson 01 - Transformer Architecture'},
+  {file:'Positional_Encoding.html', name:'Lesson 02 - Positional Encoding'},
+  {file:'Attention_Mechanisms_in_Transformers.html', name:'Lesson 03 - Attention Mechanisms'},
+  {file:'Residual_LayerNorm_FFN_AddNorm.html', name:'Lesson 04 - Residual Connections & LayerNorm'},
+  {file:'Chapter 08.html', name:'Chapter 08 - Distributed Representations'}
+];
+const currentFile = window.location.pathname.split('/').pop() || 'Attention_Mechanisms_in_Transformers.html';
+let currentIndex = pages.findIndex(p => p.file === currentFile);
+if (currentIndex === -1) currentIndex = 2;
+
+const prevBtn = document.getElementById('prevBtn');
+const nextBtn = document.getElementById('nextBtn');
+
+function updateNav(){
+  if (currentIndex > 0) {
+    prevBtn.href = pages[currentIndex - 1].file;
+    prevBtn.classList.remove('disabled');
+  } else {
+    prevBtn.classList.add('disabled');
+  }
+  
+  if (currentIndex < pages.length - 1) {
+    nextBtn.href = pages[currentIndex + 1].file;
+    nextBtn.classList.remove('disabled');
+  } else {
+    nextBtn.classList.add('disabled');
+  }
+}
+
+prevBtn.addEventListener('click', (e) => {
+  if (currentIndex === 0) e.preventDefault();
+});
+
+nextBtn.addEventListener('click', (e) => {
+  if (currentIndex === pages.length - 1) e.preventDefault();
+});
+
+updateNav();
+
+// progress bar
+window.addEventListener('scroll', () => {
+    const h = document.documentElement;
+    const scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+    document.getElementById('progressBar').style.width = scrolled + '%';
+});
+
+// ---- Worked example stepper ("the cat sat") ----
+const weWords = ['the','cat','sat'];
+function weTable(label, colHeaders, rowLabels, rows) {
+    let html = `<div class="we-table-wrap"><div class="we-table-label">${label}</div><table class="we-table"><tr><th></th>`;
+    colHeaders.forEach(h => html += `<th>${h}</th>`);
+    html += '</tr>';
+    rows.forEach((row, r) => {
+        html += `<tr><td class="row-label">${rowLabels[r]}</td>`;
+        row.forEach(cell => {
+            const cls = (typeof cell === 'object') ? cell.cls : '';
+            const val = (typeof cell === 'object') ? cell.v : cell;
+            html += `<td class="${cls}">${val}</td>`;
+        });
+        html += '</tr>';
+    });
+    html += '</table></div>';
+    return html;
+}
+
+const weSteps = [
+{
+    title: "Step 1 – turn each word into a vector (embedding)",
+    desc: "We start with three tiny 4-dimensional embeddings, picked by hand so the arithmetic stays easy to follow. In a real model these come from a learned embedding table, not from us.",
+    tables: [ weTable('Embeddings X', ['dim 1','dim 2','dim 3','dim 4'], weWords, [
+        ['1.000','0.000','1.000','0.000'],
+        ['0.000','1.000','1.000','1.000'],
+        ['1.000','1.000','0.000','1.000'],
+    ]) ],
+    insight: "\"the\" and \"cat\" share dimension 3, and \"cat\" and \"sat\" share dimensions 2 and 4 — small overlaps like this are only here so the later scores are easy to trace by hand."
+},
+{
+    title: "Step 2 – the weight matrices (hand-chosen, not trained)",
+    desc: "Three matrices turn the 4-dim embedding into a 2-dim Query, Key and Value. In training these start random and are learned; here we fix them so every later number is reproducible.",
+    tables: [
+        weTable('W<sup>Q</sup> (Query)', ['out 1','out 2'], ['in 1','in 2','in 3','in 4'], [['1.000','0.000'],['0.000','1.000'],['1.000','1.000'],['0.000','0.000']]),
+        weTable('W<sup>K</sup> (Key)', ['out 1','out 2'], ['in 1','in 2','in 3','in 4'], [['0.000','1.000'],['1.000','0.000'],['1.000','0.000'],['1.000','1.000']]),
+        weTable('W<sup>V</sup> (Value)', ['out 1','out 2'], ['in 1','in 2','in 3','in 4'], [['1.000','0.000'],['0.000','1.000'],['1.000','1.000'],['0.000','1.000']]),
+    ],
+    insight: "These are exactly the kind of matrices every attention head learns on its own. We're only freezing the numbers so the arithmetic in the next steps can be checked with a pen."
+},
+{
+    title: "Step 3 – project into Query, Key, Value",
+    desc: "Multiply each word's embedding by the three matrices: Q = XW<sup>Q</sup>, K = XW<sup>K</sup>, V = XW<sup>V</sup>. Every word now has three separate 2-dim vectors.",
+    tables: [
+        weTable('Q', ['dim 1','dim 2'], weWords, [['2.000','1.000'],['1.000','2.000'],['1.000','1.000']]),
+        weTable('K', ['dim 1','dim 2'], weWords, [['1.000','1.000'],['3.000','1.000'],['2.000','2.000']]),
+        weTable('V', ['dim 1','dim 2'], weWords, [['2.000','1.000'],['1.000','3.000'],['1.000','2.000']]),
+    ],
+    insight: "Even though \"the\" and \"sat\" started as different embeddings, look how differently each word's Query now points — the projections are already pulling the words apart."
+},
+{
+    title: "Step 4 – raw similarity scores, QKᵀ",
+    desc: "Compare every Query against every Key with a dot product. Row = the word asking, column = the word being checked.",
+    tables: [ weTable('Scores = QKᵀ', weWords, weWords, [
+        ['3.000','7.000','6.000'],
+        ['3.000','5.000','6.000'],
+        ['2.000','4.000','4.000'],
+    ]) ],
+    insight: "The query for \"the\" matches the key for \"cat\" hardest — 7.0 versus 3.0 and 6.0 — before any scaling, one match is already pulling ahead of the rest."
+},
+{
+    title: "Step 5 – scale by √dₖ",
+    desc: "dₖ = 2 here, so every score is divided by √2 ≈ 1.414. This keeps the numbers from growing just because the head dimension is larger — the idea from the callout above, now in numbers.",
+    tables: [ weTable('Scores ÷ √2', weWords, weWords, [
+        ['2.121','4.950','4.243'],
+        ['2.121','3.536','4.243'],
+        ['1.414','2.828','2.828'],
+    ]) ],
+    insight: "Scaling shrinks every entry by the same factor, so the gaps between them survive in proportion — only their raw size changes, which is exactly what keeps softmax gentle."
+},
+{
+    title: "Step 6 – softmax turns scores into a focus budget",
+    desc: "Each row is converted into probabilities that add up to 1.000 — this is how much of its output every word borrows from each word in the sentence.",
+    tables: [ weTable('Softmax weights (full)', weWords, weWords, [
+        ['0.038','0.644','0.318'],
+        ['0.074','0.306','0.620'],
+        ['0.108','0.446','0.446'],
+    ]) ],
+    insight: "\"the\" already commits 64.4% of its budget to \"cat\", and \"cat\" commits 62.0% to \"sat\" — with no mask, a word can freely lean on words that come after it."
+},
+{
+    title: "Step 7 – mix in the values: the final output",
+    desc: "Output = weights × V. Each word's new representation is a blend of every value vector in the sentence, weighted by the softmax row above.",
+    tables: [ weTable('Output (full self-attention)', ['dim 1','dim 2'], weWords, [
+        ['1.038','2.606'],
+        ['1.074','2.231'],
+        ['1.108','2.337'],
+    ]) ],
+    insight: "This is what an encoder (BERT-style) would actually pass forward — every word already blends the future, which is fine here but would let a decoder cheat."
+},
+{
+    title: "Step 8 – the same input, with a causal mask",
+    desc: "Now block every entry above the diagonal with −∞ before the softmax. \"the\" can only see itself, so its weight is forced to 1.000. \"sat\" is the last token, so its row is unchanged.",
+    tables: [
+        weTable('Softmax weights (causal)', weWords, weWords, [
+            [{v:'1.000',cls:'strong-cell'},{v:'0.000',cls:'muted'},{v:'0.000',cls:'muted'}],
+            ['0.196','0.804',{v:'0.000',cls:'muted'}],
+            ['0.108','0.446','0.446'],
+        ]),
+        weTable('Output (causal)', ['dim 1','dim 2'], weWords, [
+            ['2.000','1.000'],
+            ['1.196','2.609'],
+            ['1.108','2.337'],
+        ]),
+    ],
+    insight: "Compare with Step 7: \"sat\"'s row is identical in both — it was already the last word, so masking removes nothing for it. \"cat\" can no longer see \"sat\", so it shifts to leaning 80.4% on itself. \"the\" has only one legal choice, so its output becomes exactly its own value vector, [2.000, 1.000]. This single change turns an encoder into a language model."
+},
+];
+
+let weIndex = 0;
+function renderWeProgress() {
+    const wrap = document.getElementById('weProgress');
+    wrap.innerHTML = '';
+    weSteps.forEach((_, i) => {
+        const seg = document.createElement('div');
+        seg.className = 'we-seg' + (i < weIndex ? ' done' : (i === weIndex ? ' current' : ''));
+        wrap.appendChild(seg);
+    });
+}
+function renderWeStep() {
+    const step = weSteps[weIndex];
+    document.getElementById('weTitle').textContent = step.title;
+    document.getElementById('weDesc').innerHTML = step.desc;
+    document.getElementById('weTables').innerHTML = step.tables.join('');
+    document.getElementById('weCounter').textContent = `step ${weIndex + 1} of ${weSteps.length}`;
+    document.getElementById('wePrev').disabled = weIndex === 0;
+    document.getElementById('weNext').disabled = weIndex === weSteps.length - 1;
+    document.getElementById('weNext').innerHTML = weIndex === weSteps.length - 1 ? 'Done <i class="fas fa-flag-checkered"></i>' : 'Next step <i class="fas fa-arrow-right"></i>';
+    document.getElementById('weInsight').innerHTML = `<p><strong>What the numbers said.</strong> ${step.insight}</p>`;
+    renderWeProgress();
+}
+document.getElementById('wePrev').addEventListener('click', () => { if (weIndex > 0) { weIndex--; renderWeStep(); } });
+document.getElementById('weNext').addEventListener('click', () => { if (weIndex < weSteps.length - 1) { weIndex++; renderWeStep(); } });
+renderWeStep();
+
+// ---- Scaling / softmax saturation demo ----
+function randn() {
+    let u = 0, v = 0;
+    while (u === 0) u = Math.random();
+    while (v === 0) v = Math.random();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+const scaleLabels = ['cat','mat','bank','river','ran'];
+function softmax(arr) {
+    const m = Math.max(...arr);
+    const exps = arr.map(x => Math.exp(x - m));
+    const sum = exps.reduce((a,b) => a+b, 0);
+    return exps.map(x => x / sum);
+}
+function renderScoreBars(containerId, probs, rawScores) {
+    const container = document.getElementById(containerId);
+    container.innerHTML = '';
+    probs.forEach((p, i) => {
+        const item = document.createElement('div');
+        item.className = 'bar-item';
+        item.innerHTML = `<div class="bar-pct">${Math.round(p*100)}%</div><div class="bar" style="height:0%"></div><div class="bar-label">${scaleLabels[i]}</div>`;
+        container.appendChild(item);
+        requestAnimationFrame(() => { item.querySelector('.bar').style.height = Math.max(p*100, 1) + '%'; });
+    });
+}
+function updateScaleDemo() {
+    const dk = parseInt(document.getElementById('dkSlider').value, 10);
+    document.getElementById('dkValue').textContent = dk;
+    const n = scaleLabels.length;
+    // raw dot products ~ N(0, dk)  (std = sqrt(dk))
+    const raw = Array.from({length: n}, () => randn() * Math.sqrt(dk));
+    const scaled = raw.map(x => x / Math.sqrt(dk));
+
+    const rawProbs = softmax(raw);
+    const scaledProbs = softmax(scaled);
+
+    renderScoreBars('rawBars', rawProbs, raw);
+    renderScoreBars('scaledBars', scaledProbs, scaled);
+
+    const rawMax = Math.max(...rawProbs);
+    const scaledMax = Math.max(...scaledProbs);
+    const rawGrad = rawMax * (1 - rawMax);
+    const scaledGrad = scaledMax * (1 - scaledMax);
+
+    document.getElementById('rawStats').innerHTML = `
+        <div class="stat-row"><span>Top weight</span><span>${Math.round(rawMax*100)}%</span></div>
+        <div class="stat-row"><span>Gradient p(1−p)</span><span>${rawGrad.toFixed(4)}</span></div>
+        <div class="gradient-badge ${rawGrad < 0.02 ? 'dead' : 'alive'}">${rawGrad < 0.02 ? 'saturated – gradient ≈ 0' : 'still learning'}</div>`;
+    document.getElementById('scaledStats').innerHTML = `
+        <div class="stat-row"><span>Top weight</span><span>${Math.round(scaledMax*100)}%</span></div>
+        <div class="stat-row"><span>Gradient p(1−p)</span><span>${scaledGrad.toFixed(4)}</span></div>
+        <div class="gradient-badge ${scaledGrad < 0.02 ? 'dead' : 'alive'}">${scaledGrad < 0.02 ? 'saturated – gradient ≈ 0' : 'healthy gradient'}</div>`;
+}
+document.getElementById('dkSlider').addEventListener('input', updateScaleDemo);
+document.getElementById('regenBtn').addEventListener('click', updateScaleDemo);
+updateScaleDemo();
+
+// ---- Sentence 1: self-attention demo ----
+const attnWeights = {
+    "The":      {"The":0.35,"animal":0.15,"didn't":0.05,"cross":0.05,"the":0.05,"street":0.05,"because":0.05,"it":0.05,"was":0.05,"too":0.05,"tired":0.05},
+    "animal":   {"The":0.15,"animal":0.40,"didn't":0.05,"cross":0.10,"the":0.03,"street":0.05,"because":0.02,"it":0.10,"was":0.03,"too":0.02,"tired":0.05},
+    "didn't":   {"The":0.05,"animal":0.15,"didn't":0.30,"cross":0.25,"the":0.03,"street":0.05,"because":0.05,"it":0.05,"was":0.03,"too":0.02,"tired":0.02},
+    "cross":    {"The":0.05,"animal":0.15,"didn't":0.20,"cross":0.30,"the":0.05,"street":0.15,"because":0.03,"it":0.03,"was":0.02,"too":0.01,"tired":0.01},
+    "the":      {"The":0.05,"animal":0.05,"didn't":0.05,"cross":0.10,"the":0.35,"street":0.30,"because":0.03,"it":0.02,"was":0.02,"too":0.01,"tired":0.02},
+    "street":   {"The":0.05,"animal":0.05,"didn't":0.05,"cross":0.15,"the":0.15,"street":0.40,"because":0.03,"it":0.05,"was":0.02,"too":0.02,"tired":0.03},
+    "because":  {"The":0.03,"animal":0.10,"didn't":0.10,"cross":0.10,"the":0.03,"street":0.05,"because":0.30,"it":0.10,"was":0.08,"too":0.05,"tired":0.06},
+    "it":       {"The":0.03,"animal":0.55,"didn't":0.03,"cross":0.03,"the":0.02,"street":0.03,"because":0.05,"it":0.15,"was":0.05,"too":0.03,"tired":0.03},
+    "was":      {"The":0.03,"animal":0.10,"didn't":0.03,"cross":0.03,"the":0.02,"street":0.02,"because":0.05,"it":0.30,"was":0.25,"too":0.10,"tired":0.07},
+    "too":      {"The":0.02,"animal":0.05,"didn't":0.02,"cross":0.02,"the":0.02,"street":0.02,"because":0.03,"it":0.10,"was":0.15,"too":0.25,"tired":0.32},
+    "tired":    {"The":0.03,"animal":0.20,"didn't":0.03,"cross":0.03,"the":0.02,"street":0.03,"because":0.05,"it":0.25,"was":0.10,"too":0.10,"tired":0.16}
+};
+
+function renderSentence1(word) {
+    document.querySelectorAll('#sentence1 .word').forEach(el => el.classList.toggle('selected', el.dataset.w === word));
+    const weights = attnWeights[word];
+    const sorted = Object.entries(weights).sort((a,b) => b[1]-a[1]).slice(0,4);
+    const readout = document.getElementById('attnReadout1');
+    readout.innerHTML = '';
+    sorted.forEach(([w, val]) => {
+        const chip = document.createElement('div');
+        chip.className = 'attn-chip';
+        chip.innerHTML = `<span>${w}</span><div class="attn-bar"><span style="width:0%"></span></div><span>${Math.round(val*100)}%</span>`;
+        readout.appendChild(chip);
+        requestAnimationFrame(() => { chip.querySelector('.attn-bar span').style.width = (val*100) + '%'; });
+    });
+}
+document.querySelectorAll('#sentence1 .word').forEach(el => {
+    el.addEventListener('click', () => renderSentence1(el.dataset.w));
+});
+renderSentence1('it');
+
+// ---- QKV cards ----
+document.querySelectorAll('.qkv-card').forEach(card => {
+    card.addEventListener('click', () => card.classList.toggle('open'));
+});
+
+// ---- Head tabs ----
+document.querySelectorAll('.head-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.head-tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.head-panel').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.querySelector(`.head-panel[data-panel="${tab.dataset.head}"]`).classList.add('active');
+    });
+});
+
+// ---- Mask grid ----
+const maskWords = ['W1','W2','W3','W4'];
+function buildMaskGrid(mode) {
+    const grid = document.getElementById('maskGrid');
+    grid.innerHTML = '';
+    grid.appendChild(Object.assign(document.createElement('div'), {className:'mask-cell mask-head'}));
+    maskWords.forEach(w => grid.appendChild(Object.assign(document.createElement('div'), {className:'mask-cell mask-head', textContent:w})));
+    maskWords.forEach((rowWord, r) => {
+        grid.appendChild(Object.assign(document.createElement('div'), {className:'mask-cell mask-row-label', textContent:rowWord}));
+        maskWords.forEach((colWord, c) => {
+            const cell = document.createElement('div');
+            const canSee = mode === 'full' ? true : c <= r;
+            cell.className = 'mask-cell ' + (canSee ? 'visible-cell' : 'blocked-cell');
+            cell.innerHTML = canSee ? '<i class="fas fa-check"></i>' : '<i class="fas fa-xmark"></i>';
+            grid.appendChild(cell);
+        });
+    });
+}
+document.querySelectorAll('.mask-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        document.querySelectorAll('.mask-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        buildMaskGrid(btn.dataset.mode);
+        document.getElementById('maskCaption').textContent = btn.dataset.mode === 'full'
+            ? "Full self-attention (BERT): every word can see every other word, past and future."
+            : "Causal mask (GPT): a word can only see itself and words before it – never the future.";
+    });
+});
+buildMaskGrid('masked');
+
+// ---- Sentence 2: cross attention demo ----
+const crossWeights = {
+    "The":   {"Le":0.60,"chat":0.15,"est":0.15,"noir":0.10},
+    "cat":   {"Le":0.10,"chat":0.70,"est":0.10,"noir":0.10},
+    "is":    {"Le":0.10,"chat":0.15,"est":0.60,"noir":0.15},
+    "black": {"Le":0.05,"chat":0.20,"est":0.10,"noir":0.65}
+};
+function renderSentence2(word) {
+    document.querySelectorAll('#sentence2 .word').forEach(el => el.classList.toggle('selected', el.dataset.eng === word));
+    const weights = crossWeights[word];
+    const sorted = Object.entries(weights).sort((a,b) => b[1]-a[1]);
+    const readout = document.getElementById('attnReadout2');
+    readout.innerHTML = '';
+    sorted.forEach(([w, val]) => {
+        const chip = document.createElement('div');
+        chip.className = 'attn-chip';
+        chip.innerHTML = `<span>${w}</span><div class="attn-bar"><span style="width:0%"></span></div><span>${Math.round(val*100)}%</span>`;
+        readout.appendChild(chip);
+        requestAnimationFrame(() => { chip.querySelector('.attn-bar span').style.width = (val*100) + '%'; });
+    });
+}
+document.querySelectorAll('#sentence2 .word').forEach(el => {
+    el.addEventListener('click', () => renderSentence2(el.dataset.eng));
+});
+renderSentence2('black');
+
+// ---- Accordion ----
+document.querySelectorAll('.accordion-header').forEach(header => {
+    header.addEventListener('click', () => header.parentElement.classList.toggle('open'));
+});
+
+// ---- Model picker ----
+const modelInfo = {
+    gpt: { title: "GPT family", body: "Masked Multi-Head Self-Attention only. Pure decoder. Generates one word at a time, left to right, and can never look ahead." },
+    bert: { title: "BERT", body: "Bidirectional Multi-Head Self-Attention. Pure encoder, no mask at all. Every word sees every other word – great for understanding text, but it can't generate text word-by-word like GPT." },
+    t5: { title: "T5 / BART", body: "Full encoder-decoder. The encoder uses ordinary self-attention, the decoder uses masked self-attention plus cross-attention back into the encoder. Built for tasks like translation and summarisation." },
+    llama: { title: "LLaMA", body: "Masked Multi-Head Self-Attention, decoder-only like GPT – but built with Grouped-Query Attention so the KV-cache stays small enough for fast, long generation." }
+};
+document.querySelectorAll('.model-pill').forEach(pill => {
+    pill.addEventListener('click', () => {
+        document.querySelectorAll('.model-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        const info = modelInfo[pill.dataset.model];
+        document.getElementById('modelDetail').innerHTML = `<strong style="color:#0b2a4a;">${info.title}</strong><p style="margin-top:0.5rem;margin-bottom:0;">${info.body}</p>`;
+    });
+});
+document.querySelector('.model-pill.active').click();
+
+// ---- Quiz ----
+document.querySelectorAll('.quiz-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+        const correct = opt.dataset.correct === 'true';
+        document.querySelectorAll('.quiz-opt').forEach(o => o.disabled = true);
+        opt.classList.add(correct ? 'correct' : 'wrong');
+        if (!correct) {
+            document.querySelectorAll('.quiz-opt').forEach(o => { if (o.dataset.correct === 'true') o.classList.add('correct'); });
+        }
+        document.getElementById('quizFeedback').textContent = correct
+            ? "Correct – the decoder only supplies the Query. Key and Value both come from the encoder's finished output."
+            : "Not quite – Key and Value come from the Encoder's final output, since it has already processed the whole input.";
+    });
+});
+</script>
+</body>
+</html>

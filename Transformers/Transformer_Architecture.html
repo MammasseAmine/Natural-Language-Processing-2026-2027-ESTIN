@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 08 – Transformer Architecture</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family:'Inter', sans-serif;
+  background:#f4f7fc;
+  color:#1e293b;
+  min-height:100vh;
+  line-height:1.6;
+}
+
+.presentation-card { width:100%; background:#fff; box-shadow:0 4px 24px rgba(0,20,40,0.06); overflow:hidden; }
+
+/* ---------- HEADER ---------- */
+.hero { background:linear-gradient(145deg,#0b2a4a 0%,#1a4a6e 100%); padding:2rem 3rem; color:#fff; text-align:center; }
+.hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:0.4rem; }
+.hero .chapter-badge {
+  display:inline-block; background:rgba(255,255,255,0.15); backdrop-filter:blur(4px);
+  padding:0.3rem 1.5rem; border-radius:100px; font-size:0.95rem; font-weight:500;
+  letter-spacing:0.5px; border:1px solid rgba(255,255,255,0.15); margin-top:0.5rem;
+}
+.hero { position:relative; }
+.hero-nav {
+  position:absolute; top:50%; transform:translateY(-50%);
+  width:3.2rem; height:3.2rem; display:flex; align-items:center; justify-content:center;
+  border:1px solid rgba(255,255,255,0.3); border-radius:50%; background:rgba(255,255,255,0.08);
+  color:#fff; font-size:1.35rem; text-decoration:none; transition:background 0.2s ease, transform 0.2s ease;
+  cursor:pointer;
+}
+.hero-nav:hover { background:rgba(255,255,255,0.2); transform:translateY(-50%) scale(1.05); }
+.hero-nav.disabled { background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.4); cursor:default; pointer-events:none; }
+.hero-nav.prev { left:1.2rem; }
+.hero-nav.next { right:1.2rem; }
+
+/* ---------- CONTENT ---------- */
+.content { padding:2.5rem 3rem 3rem; width:100%; }
+.section-title {
+  font-size:1.35rem; font-weight:700; margin:2.5rem 0 1.2rem;
+  display:flex; align-items:center; gap:0.75rem; color:#0b2a4a;
+}
+.section-title:first-child { margin-top:0; }
+.section-title i { color:#1a4a6e; font-size:1.4rem; width:2rem; text-align:center; }
+.title-line { flex:1; height:2px; background:linear-gradient(90deg,#dce5ef,transparent); margin-left:0.5rem; }
+h3.sub { font-weight:600; color:#0b2a4a; margin:1.4rem 0 0.6rem; display:flex; align-items:center; gap:0.5rem; }
+p { margin-bottom:0.8rem; }
+.lead { font-size:1.02rem; }
+.muted { color:#5f7d97; font-size:0.9rem; }
+.center-note { text-align:center; color:#475569; font-style:italic; margin-top:0.6rem; }
+
+/* ---------- ANIMATIONS ---------- */
+.fade-up { opacity:0; transform:translateY(20px); transition:opacity 0.7s ease, transform 0.7s ease; }
+.fade-up.visible { opacity:1; transform:translateY(0); }
+.draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline {
+  stroke-dasharray:1200; stroke-dashoffset:1200; transition:stroke-dashoffset 1.6s ease-in-out;
+}
+.draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect,
+.draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset:0; }
+@keyframes pop { 0%{transform:scale(0.85);opacity:0;} 100%{transform:scale(1);opacity:1;} }
+@keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(26,74,110,0.35);} 50%{box-shadow:0 0 0 10px rgba(26,74,110,0);} }
+@media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+
+/* ---------- REUSABLE BOXES ---------- */
+.panel { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.4rem; margin:1rem 0 1.5rem; }
+.panel.warm { background:#fef9f0; border-color:#f0e0c0; }
+.panel.tint { background:#f0f6fe; border-color:#dce8fa; }
+.grid { display:flex; flex-wrap:wrap; gap:1.2rem; margin:1rem 0 1.5rem; }
+.grid > * { flex:1; min-width:230px; }
+.comp-col { background:#f8faff; border-radius:1rem; padding:1.4rem; border:1px solid #e9edf2; }
+.comp-col h3 { font-weight:700; color:#0b2a4a; margin-bottom:0.7rem; display:flex; align-items:center; gap:0.4rem; font-size:1.05rem; }
+.comp-col ul { list-style:none; }
+.comp-col li { padding:0.4rem 0; border-bottom:1px solid #eceff5; display:flex; align-items:baseline; gap:0.5rem; font-size:0.94rem; }
+.comp-col li:last-child { border-bottom:none; }
+.comp-col li i { color:#1a4a6e; width:1.2rem; text-align:center; }
+.takeaway { background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e; }
+
+/* ---------- CONTROLS ---------- */
+.btn {
+  font-family:inherit; font-size:0.9rem; font-weight:600; cursor:pointer;
+  background:#0b2a4a; color:#fff; border:none; border-radius:100px; padding:0.5rem 1.3rem;
+  transition:background 0.2s, transform 0.15s;
+}
+.btn:hover { background:#1a4a6e; transform:translateY(-1px); }
+.btn:disabled { background:#9fb3c8; cursor:default; transform:none; }
+.btn.ghost { background:#fff; color:#0b2a4a; border:1px solid #cfdcea; }
+.btn.ghost:hover { background:#eaf2fc; }
+.btn-row { display:flex; flex-wrap:wrap; gap:0.6rem; align-items:center; margin:0.8rem 0; }
+.chip {
+  cursor:pointer; user-select:none; background:#fff; border:1px solid #cfdcea; color:#0b2a4a;
+  border-radius:100px; padding:0.35rem 1rem; font-size:0.88rem; font-weight:500;
+  transition:all 0.2s;
+}
+.chip:hover { border-color:#1a4a6e; background:#eaf2fc; }
+.chip.active { background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+.chip-row { display:flex; flex-wrap:wrap; gap:0.5rem; margin:0.8rem 0; }
+input[type=range] { width:100%; accent-color:#1a4a6e; }
+.slider-row { display:flex; align-items:center; gap:1rem; margin:0.6rem 0; flex-wrap:wrap; }
+.slider-row label { font-size:0.88rem; font-weight:600; color:#0b2a4a; min-width:150px; }
+.slider-row .val { font-variant-numeric:tabular-nums; font-weight:700; color:#1a4a6e; min-width:70px; text-align:right; }
+.slider-row input[type=range] { flex:1; min-width:160px; }
+
+/* ---------- WORD TOKENS ---------- */
+.word {
+  display:inline-block; background:#fff; border:1px solid #cfdcea; border-radius:0.5rem;
+  padding:0.35rem 0.7rem; font-size:0.92rem; margin:0.2rem; transition:all 0.25s;
+}
+.word.on { background:#0b2a4a; color:#fff; border-color:#0b2a4a; transform:translateY(-3px); }
+.word.done { background:#dbeafe; border-color:#93b8dd; }
+.word.click { cursor:pointer; }
+.word.click:hover { border-color:#1a4a6e; background:#eaf2fc; }
+.track { display:flex; flex-wrap:wrap; align-items:center; min-height:46px; }
+
+/* ---------- TABLES ---------- */
+table { width:100%; border-collapse:collapse; margin:1rem 0 1.4rem; font-size:0.92rem; }
+th { background:#0b2a4a; color:#fff; text-align:left; padding:0.6rem 0.8rem; font-weight:600; }
+td { padding:0.55rem 0.8rem; border-bottom:1px solid #e9edf2; }
+tr:nth-child(even) td { background:#f8faff; }
+
+/* ---------- BARS ---------- */
+.bar-track { background:#e9edf2; border-radius:100px; height:14px; overflow:hidden; }
+.bar-fill { height:100%; background:linear-gradient(90deg,#1a4a6e,#4d87b3); width:0; transition:width 0.6s ease; }
+.split-bar { display:flex; height:26px; border-radius:8px; overflow:hidden; margin:0.6rem 0; }
+.split-bar div { transition:flex-basis 0.5s ease; display:flex; align-items:center; justify-content:center; color:#fff; font-size:0.75rem; font-weight:600; }
+
+/* ---------- FLIP CARDS ---------- */
+.flip { cursor:pointer; border-radius:1rem; padding:1.2rem; border:1px solid #e9edf2; background:#f8faff; transition:all 0.3s; position:relative; }
+.flip:hover { border-color:#1a4a6e; box-shadow:0 6px 18px rgba(11,42,74,0.08); }
+.flip .face-b { display:none; }
+.flip.flipped { background:#e6f0fa; border-color:#9fc0dd; }
+.flip.flipped .face-a { display:none; }
+.flip.flipped .face-b { display:block; animation:pop 0.35s ease; }
+.flip h4 { color:#0b2a4a; font-size:1rem; margin-bottom:0.3rem; display:flex; gap:0.4rem; align-items:center; }
+.flip p { font-size:0.9rem; margin:0; }
+.hint { font-size:0.78rem; color:#7d93a8; margin-top:0.5rem; display:block; }
+
+/* ---------- SPECIAL ---------- */
+.stage-box { background:#fff; border:2px solid #dce5ef; border-radius:0.8rem; padding:0.9rem 1.1rem; }
+.shape { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.88rem; color:#1a4a6e; font-weight:600; }
+.mono { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.86rem; }
+.detail-panel { background:#fff; border:1px solid #cfdcea; border-left:5px solid #1a4a6e; border-radius:0.8rem; padding:1.1rem 1.3rem; min-height:110px; }
+.detail-panel h4 { color:#0b2a4a; margin-bottom:0.3rem; }
+.svg-wrap { display:flex; justify-content:center; margin:1.2rem 0; overflow-x:auto; }
+.clickable { cursor:pointer; }
+.clickable:hover rect, .clickable:hover circle { fill:#dbeafe; }
+.stepper-dots { display:flex; gap:0.4rem; margin:0.8rem 0; flex-wrap:wrap; }
+.dot { width:26px; height:8px; border-radius:4px; background:#dce5ef; transition:background 0.3s; }
+.dot.on { background:#1a4a6e; }
+
+/* ---------- BLOCK TOWERS ---------- */
+.tower-wrap { display:flex; gap:1.5rem; flex-wrap:wrap; align-items:flex-start; margin:1.2rem 0 0; }
+.tower {
+  flex:1; min-width:290px; background:#fff; border:1px solid #e9edf2; border-radius:1rem;
+  padding:1.4rem; box-shadow:0 2px 14px rgba(0,20,40,0.05);
+}
+.tower-head {
+  text-align:center; font-size:0.74rem; font-weight:700; letter-spacing:0.14em;
+  text-transform:uppercase; color:#2f6ea5; margin-bottom:0.9rem;
+}
+.blk {
+  border-radius:0.6rem; padding:0.72rem 0.9rem; text-align:center; font-size:0.9rem; font-weight:600;
+  color:#0b2a4a; background:#eaf1fb; border:1px solid #dbe6f6; margin-bottom:0.6rem;
+  cursor:pointer; transition:transform 0.18s, box-shadow 0.18s, background 0.25s, color 0.25s;
+}
+.blk:hover { transform:translateY(-2px); box-shadow:0 5px 14px rgba(11,42,74,0.10); }
+.blk.attn { background:#fdf3e2; border-color:#f1dfbc; }
+.blk.ffn  { background:#e4f5ee; border-color:#c6e7da; }
+.blk.sel  { background:#0f2d4e; border-color:#0f2d4e; color:#fff; }
+.blk-div {
+  display:flex; align-items:center; gap:0.6rem; margin:0.45rem 0 0.7rem;
+  color:#8aa2b8; font-size:0.72rem; letter-spacing:0.08em;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.blk-div::before, .blk-div::after { content:''; flex:1; border-top:1px dashed #cfdcea; }
+.dark-panel { background:#0f2d4e; color:#e7f0fa; border-radius:1rem; padding:1.5rem; margin-top:1.4rem; }
+.dark-panel .badge {
+  display:inline-block; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.74rem;
+  background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.16);
+  padding:0.15rem 0.65rem; border-radius:6px; margin-bottom:0.7rem; color:#cfe3f7;
+}
+.dark-panel h4 { color:#fff; font-size:1.15rem; margin-bottom:0.35rem; }
+.dark-panel p { margin:0; font-size:0.95rem; color:#c7dcef; }
+
+/* ---------- KEY CARDS ---------- */
+.card { background:#fff; border:1px solid #e9edf2; border-radius:1rem; padding:1.5rem; box-shadow:0 2px 12px rgba(0,20,40,0.04); }
+.keys { display:grid; grid-template-columns:repeat(auto-fit,minmax(270px,1fr)); gap:1.1rem; counter-reset:k; }
+.key { position:relative; padding:0.2rem 0 0.2rem 2.6rem; border-left:3px solid #dce8fa; transition:border-color 0.25s; }
+.key:hover { border-left-color:#1a4a6e; }
+.key::before {
+  counter-increment:k; content:counter(k,decimal-leading-zero);
+  position:absolute; left:0.8rem; top:0.15rem; font-size:0.78rem; font-weight:700; color:#4d87b3;
+  font-family:ui-monospace,Menlo,Consolas,monospace;
+}
+.key p { margin:0; font-size:0.93rem; }
+
+/* ---------- NUMBERED SECTION + STEPPER ---------- */
+.rise { margin:2.5rem 0 1.5rem; }
+.sec-num {
+  font-size:0.72rem; font-weight:700; letter-spacing:0.18em; text-transform:uppercase;
+  color:#4d87b3; margin-bottom:0.4rem;
+}
+.rise h2 {
+  font-size:1.5rem; font-weight:700; color:#0b2a4a; letter-spacing:-0.02em; line-height:1.25;
+  margin-bottom:0.5rem;
+}
+.rise h2::after { content:''; display:block; width:60px; height:3px; border-radius:2px; background:#1a4a6e; margin-top:0.6rem; }
+.rise .lead { color:#3b556e; margin-bottom:1.2rem; }
+code { font-family:ui-monospace,Menlo,Consolas,monospace; background:#eaf2fc; border:1px solid #dce8fa; border-radius:5px; padding:0.05rem 0.35rem; font-size:0.88em; color:#0b2a4a; }
+.stepper { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.4rem; }
+.step-bar { display:flex; gap:6px; margin-bottom:1.1rem; }
+.step-bar span { flex:1; height:6px; border-radius:3px; background:#dce5ef; transition:background 0.35s ease, transform 0.35s ease; }
+.step-bar span.on { background:#1a4a6e; }
+.step-bar span.now { background:#0b2a4a; transform:scaleY(1.8); }
+.step-body { min-height:230px; animation:pop 0.35s ease; }
+.step-body h4 { color:#0b2a4a; font-size:1.05rem; margin-bottom:0.2rem; }
+.step-body .step-label { font-size:0.78rem; letter-spacing:0.12em; text-transform:uppercase; color:#7d93a8; font-weight:700; }
+.lookup { border-collapse:collapse; font-size:0.82rem; margin:0.6rem 0; }
+.lookup td { border:1px solid #dce5ef; padding:0.3rem 0.6rem; background:#fff; }
+.lookup tr.hit td { background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+
+@media (max-width:768px) {
+  .hero { padding:1.8rem 1.2rem; }
+  .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .content { padding:1.6rem 1.2rem 2.4rem; }
+  .section-title { font-size:1.15rem; }
+  .hero-nav { width:2.6rem; height:2.6rem; font-size:1.1rem; }
+  .hero-nav.prev { left:0.65rem; }
+  .hero-nav.next { right:0.65rem; }
+}
+</style>
+</head>
+<body>
+<div class="presentation-card">
+
+<header class="hero">
+  <a class="hero-nav prev" id="prevBtn" href="#" aria-label="Previous lesson" title="Previous lesson"><i class="fas fa-chevron-left"></i></a>
+  <a class="hero-nav next" id="nextBtn" href="#" aria-label="Next lesson" title="Next lesson"><i class="fas fa-chevron-right"></i></a>
+  <h1>Transformer Architecture</h1>
+  <div class="chapter-badge">Learn one block. You have learned the whole model.</div>
+</header>
+
+<div class="content">
+
+<!-- ============ 1. THE QUESTION ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-hourglass-half"></i> The question of this course
+  <span class="title-line"></span>
+</div>
+
+<p class="fade-up lead">A sentence has 8 words. Why should the model wait 8 turns to read it?</p>
+<p class="fade-up">An RNN reads like a person reading a fax: one word, then the next. Word&nbsp;8 cannot start before word&nbsp;7 is finished. A Transformer puts the whole sentence on the table and looks at every word in the same moment. Press play and watch the gap.</p>
+
+<div class="panel fade-up">
+  <div style="margin-bottom:0.5rem;"><strong style="color:#0b2a4a;"><i class="fas fa-rotate"></i> RNN &mdash; one word per turn</strong></div>
+  <div class="track" id="rnnTrack"></div>
+  <div class="muted" id="rnnStatus">waiting</div>
+
+  <div style="margin:1.2rem 0 0.5rem;"><strong style="color:#0b2a4a;"><i class="fas fa-bolt"></i> Transformer &mdash; all words in one turn</strong></div>
+  <div class="track" id="trTrack"></div>
+  <div class="muted" id="trStatus">waiting</div>
+
+  <div class="btn-row"><button class="btn" id="raceBtn"><i class="fas fa-play"></i> Play the race</button></div>
+</div>
+
+<!-- ============ 2. FIVE GENERATIONS ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-timeline"></i> Five generations of language models
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Each generation fixed the main weakness of the one before it. Click a generation to see what changed.</p>
+
+<div class="chip-row fade-up" id="genChips"></div>
+<div class="detail-panel fade-up" id="genPanel"></div>
+
+<!-- ============ 3. PROBLEM -> ANSWER ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-key"></i> Five old problems, five new answers
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Click a card to turn it over and read the Transformer's answer.</p>
+<div class="grid fade-up" id="painGrid"></div>
+
+<!-- ============ 4. THE MAP ============ -->
+<section class="rise fade-up">
+  <div class="sec-num">04 / ARCHITECTURE</div>
+  <h2>The map: two towers of identical blocks</h2>
+  <p class="lead">There is no long list of custom layers to memorise. There are two towers &mdash; an <strong>encoder</strong> that reads and a <strong>decoder</strong> that writes &mdash; and each tower is the same small block copied N times (N&nbsp;=&nbsp;6 in the 2017 paper). Read each tower from the bottom up, and click any block.</p>
+
+  <div class="tower-wrap">
+    <div class="tower">
+      <div class="tower-head">Encoder &mdash; reads the input</div>
+      <div id="encTower"></div>
+    </div>
+    <div class="tower">
+      <div class="tower-head">Decoder &mdash; writes the output</div>
+      <div id="decTower"></div>
+    </div>
+  </div>
+
+  <div class="dark-panel" id="archPanel"></div>
+
+  <div class="card keys" style="margin-top:1.4rem;">
+    <div class="key"><p>Two towers: the encoder reads the whole input at once, the decoder writes the output one token at a time.</p></div>
+    <div class="key"><p>Each tower is one small block copied N times &mdash; 6 in the original paper, 12 to 96 in modern models.</p></div>
+    <div class="key"><p>An encoder block holds two sublayers: self-attention, then feed-forward.</p></div>
+    <div class="key"><p>A decoder block holds three: masked self-attention, cross-attention, then feed-forward.</p></div>
+    <div class="key"><p>Cross-attention is the only door between the towers &mdash; the place where the input sentence enters the output.</p></div>
+    <div class="key"><p>Embedding and position sit under both towers, linear + softmax sits on top of the decoder. Everything between them is a copy.</p></div>
+  </div>
+</section>
+
+<!-- ============ 5. WORDS TO NUMBERS ============ -->
+<section class="rise fade-up">
+  <div class="sec-num">05 / INPUT</div>
+  <h2>Step one: words become numbers</h2>
+  <p class="lead">A network cannot read letters &mdash; it only multiplies numbers. So <code>the cat sleeps</code> has to be turned into a small table of numbers before the first block ever sees it. Walk through the six stages of that translation.</p>
+
+  <div class="stepper">
+    <div class="step-bar" id="embBar"></div>
+    <div class="step-body" id="embBody"></div>
+    <div class="btn-row">
+      <button class="btn ghost" id="embPrev">Previous</button>
+      <button class="btn" id="embNext">Next stage</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6. ORDER ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-sort-numeric-down"></i> The price of speed: order disappears
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Reading everything at once has a cost. If all words arrive together, the model has no idea which one came first. To it, a sentence is a bag of words. Turn the position stamp on and off:</p>
+
+<div class="panel fade-up">
+  <div class="btn-row">
+    <button class="btn" id="posBtn"><i class="fas fa-toggle-off"></i> Position stamp: OFF</button>
+  </div>
+  <div class="grid" style="gap:1rem;">
+    <div class="stage-box"><div class="muted" style="margin-bottom:0.4rem;">Sentence A</div><div class="track" id="sentA"></div></div>
+    <div class="stage-box"><div class="muted" style="margin-bottom:0.4rem;">Sentence B</div><div class="track" id="sentB"></div></div>
+  </div>
+  <div id="posVerdict" class="center-note"></div>
+</div>
+<p class="fade-up muted">The stamp is a small vector added to each embedding. How that vector is built is the subject of its own chapter &mdash; today just remember <em>why</em> it exists.</p>
+
+<!-- ============ 7. ONE BLOCK ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-cube"></i> Inside one encoder block
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">An encoder block holds exactly two operations, and each one wears the same protective coat: <span class="mono">LayerNorm( x + Sublayer(x) )</span>. Click each piece of the formula.</p>
+
+<div class="panel fade-up">
+  <div style="font-size:1.35rem; text-align:center; margin:0.4rem 0 1rem;" class="mono">
+    <span class="chip" data-f="norm">LayerNorm(</span>
+    <span class="chip" data-f="x">x</span>
+    <span class="chip" data-f="plus">+</span>
+    <span class="chip" data-f="sub">Sublayer(x)</span>
+    <span class="chip" data-f="norm">)</span>
+  </div>
+  <div class="detail-panel" id="formulaPanel"></div>
+</div>
+
+<h3 class="sub fade-up"><i class="fas fa-ruler-combined"></i> What "Norm" really does</h3>
+<p class="fade-up">Layer normalisation puts the numbers of one word back on a common scale: mean 0, spread 1. Big values stop shouting over small ones, so the next block always receives inputs of a familiar size. Press the button on this messy vector:</p>
+
+<div class="panel fade-up">
+  <div class="grid" style="gap:1rem;">
+    <div class="stage-box"><div class="muted">Before</div><div id="normBefore" class="mono"></div><div id="normBeforeStats" class="muted"></div></div>
+    <div class="stage-box"><div class="muted">After</div><div id="normAfter" class="mono">&mdash;</div><div id="normAfterStats" class="muted"></div></div>
+  </div>
+  <div class="btn-row">
+    <button class="btn" id="normBtn"><i class="fas fa-compress"></i> Normalise</button>
+    <button class="btn ghost" id="normNew"><i class="fas fa-dice"></i> New numbers</button>
+  </div>
+</div>
+
+<!-- ============ 8. RESIDUAL ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-route"></i> The shortcut that makes depth possible
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">The small <span class="mono">x +</span> in the formula is a <strong>residual connection</strong>: the input of a sublayer is added to its output. It looks trivial. It is the reason a stack of 6, 24 or 96 blocks can be trained at all. During learning, the error signal travels backwards through every layer; without a shortcut it is multiplied again and again and fades to nothing. With a shortcut it always has a clean road home.</p>
+
+<div class="btn-row fade-up">
+  <button class="btn ghost active" id="resOff">Without shortcut</button>
+  <button class="btn" id="resOn">With shortcut</button>
+</div>
+<div class="panel fade-up" id="resPanel">
+  <div id="resBars"></div>
+  <div class="center-note" id="resNote"></div>
+</div>
+
+<!-- ============ 9. SELF-ATTENTION PREVIEW ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-eye"></i> Self-attention, in one picture
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">This is the heart of the model, and it gets a full chapter of its own. Today, one idea only: when the model works on a word, it looks at every other word and decides <em>how much each one matters</em>. Click a word and watch where it looks.</p>
+
+<div class="panel fade-up">
+  <div class="track" id="attSentence"></div>
+  <div id="attBars" style="margin-top:1rem;"></div>
+  <div class="center-note" id="attNote">Click any word above.</div>
+</div>
+
+<!-- ============ 10. FFN ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-filter"></i> Feed forward: expand, filter, compress
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Attention mixes words together. The feed-forward network then thinks about each word on its own. It opens the vector wide (usually 4&times; wider), keeps only the useful signals, then folds it back to the original size. Same weights for every position, so all positions can run at the same time.</p>
+
+<div class="panel fade-up">
+  <div style="display:flex; align-items:center; justify-content:center; gap:1rem; flex-wrap:wrap;">
+    <div style="text-align:center;"><div class="ffn-box" id="ffn1" style="width:70px; height:60px;"></div><div class="muted">512</div></div>
+    <i class="fas fa-arrow-right" style="color:#1a4a6e;"></i>
+    <div style="text-align:center;"><div class="ffn-box" id="ffn2" style="width:200px; height:60px;"></div><div class="muted">2048 &middot; expand + ReLU</div></div>
+    <i class="fas fa-arrow-right" style="color:#1a4a6e;"></i>
+    <div style="text-align:center;"><div class="ffn-box" id="ffn3" style="width:70px; height:60px;"></div><div class="muted">512</div></div>
+  </div>
+  <div class="center-note">Two matrix multiplications. About two thirds of all the maths in a Transformer happens here.</div>
+</div>
+<style>.ffn-box{background:linear-gradient(180deg,#1a4a6e,#4d87b3);border-radius:0.5rem;transition:width 0.8s ease;}</style>
+
+<!-- ============ 12. DATA FLOW ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-diagram-project"></i> Follow one sentence through the machine
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Shapes tell the real story. Here is what the data looks like at every stage for the sentence <strong>the cat sleeps</strong>, with the 2017 base settings: model width 512, 6 layers, vocabulary about 37&nbsp;000 words.</p>
+
+<div class="panel fade-up">
+  <div class="stepper-dots" id="flowDots"></div>
+  <div class="detail-panel" id="flowPanel" style="min-height:150px;"></div>
+  <div class="btn-row">
+    <button class="btn ghost" id="flowPrev"><i class="fas fa-chevron-left"></i> Back</button>
+    <button class="btn" id="flowNext">Next stage <i class="fas fa-chevron-right"></i></button>
+  </div>
+</div>
+
+<!-- ============ 13. PARAMETERS ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-calculator"></i> Where do the parameters go?
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Move the sliders and watch the count. Per block, attention costs <span class="mono">4&middot;d&sup2;</span> (or <span class="mono">8&middot;d&sup2;</span> in a decoder block, which has two attention sublayers), the feed-forward part costs <span class="mono">2&middot;d&middot;d_ff</span>, and the embedding table costs <span class="mono">vocab&middot;d</span>.</p>
+
+<div class="panel fade-up">
+  <div class="chip-row" id="presetChips"></div>
+  <div class="slider-row"><label>Model width d</label><input type="range" id="sD" min="128" max="2048" step="64" value="512"><span class="val" id="vD"></span></div>
+  <div class="slider-row"><label>Feed-forward d_ff</label><input type="range" id="sF" min="256" max="8192" step="128" value="2048"><span class="val" id="vF"></span></div>
+  <div class="slider-row"><label>Blocks per stack N</label><input type="range" id="sN" min="1" max="48" step="1" value="6"><span class="val" id="vN"></span></div>
+  <div class="slider-row"><label>Vocabulary</label><input type="range" id="sV" min="5000" max="120000" step="1000" value="37000"><span class="val" id="vV"></span></div>
+  <div class="btn-row">
+    <button class="btn ghost" id="stackBtn"><i class="fas fa-layer-group"></i> Two stacks (encoder + decoder)</button>
+  </div>
+  <div style="font-size:1.8rem; font-weight:700; color:#0b2a4a; text-align:center; margin:0.6rem 0;" id="paramTotal"></div>
+  <div class="split-bar" id="paramSplit"></div>
+  <div class="muted" id="paramLegend"></div>
+</div>
+
+<!-- ============ 14. FAMILIES ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-sitemap"></i> Three families, one block
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">Almost every famous model since 2018 is the same block, kept or dropped. Click a family.</p>
+
+<div class="chip-row fade-up" id="famChips"></div>
+<div class="detail-panel fade-up" id="famPanel"></div>
+
+<!-- ============ 15. TRAINING ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-graduation-cap"></i> How it learns
+  <span class="title-line"></span>
+</div>
+<p class="fade-up">The training goal is simple enough to write on one line: <strong>guess the next token</strong>. Everything else is bookkeeping.</p>
+
+<div class="grid fade-up" id="trainGrid"></div>
+<p class="fade-up muted">Because the correct tokens are given during training (this is called <em>teacher forcing</em>), all positions can be checked in the same pass &mdash; the reason training is parallel while writing is not.</p>
+
+<!-- ============ 17. STRENGTHS & LIMITS ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-balance-scale"></i> What it solved, what it did not
+  <span class="title-line"></span>
+</div>
+<div class="grid fade-up" style="align-items:flex-start;">
+  <div class="comp-col">
+    <h3><i class="fas fa-check-circle"></i> Solved</h3>
+    <div id="goodList"></div>
+  </div>
+  <div class="comp-col">
+    <h3><i class="fas fa-triangle-exclamation"></i> Still open</h3>
+    <div id="badList"></div>
+  </div>
+</div>
+<p class="fade-up muted">Click any line to expand it.</p>
+
+<!-- ============ 18. TAKEAWAY ============ -->
+<div class="section-title fade-up">
+  <i class="fas fa-flag-checkered"></i> Key takeaway
+  <span class="title-line"></span>
+</div>
+<div class="takeaway fade-up">
+  <p style="font-weight:500; font-size:1.05rem; margin:0;">
+    The Transformer removed the queue. Words no longer wait for each other: they are all read at once, and attention decides which ones matter. What is left is one small block &mdash; attention, add &amp; norm, feed forward, add &amp; norm &mdash; copied until the model is as deep as the hardware allows. Every large language model you use today is that block, stacked.
+  </p>
+</div>
+
+
+</div><!-- /content -->
+</div><!-- /presentation-card -->
+
+<script>
+/* ---------- helpers ---------- */
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
+const fmt = (n) => n >= 1e9 ? (n/1e9).toFixed(2)+' B' : n >= 1e6 ? (n/1e6).toFixed(1)+' M' : n >= 1e3 ? (n/1e3).toFixed(1)+' K' : String(Math.round(n));
+
+/* ============ 1. RACE ============ */
+const raceWords = ['The','cat','that','Marie','saw','yesterday','sleeps','here'];
+function buildTrack(node){ node.innerHTML=''; raceWords.forEach(w => node.appendChild(el('span','word',w))); return node.querySelectorAll('.word'); }
+const rnnW = buildTrack($('rnnTrack'));
+const trW  = buildTrack($('trTrack'));
+$('raceBtn').addEventListener('click', () => {
+  const btn = $('raceBtn'); btn.disabled = true;
+  rnnW.forEach(w => w.className='word'); trW.forEach(w => w.className='word');
+  $('rnnStatus').textContent = 'reading…'; $('trStatus').textContent = 'reading…';
+  let i = 0;
+  const t = setInterval(() => {
+    if (i > 0) rnnW[i-1].className = 'word done';
+    if (i === raceWords.length) {
+      clearInterval(t);
+      $('rnnStatus').innerHTML = '<strong>8 turns.</strong> Word 8 had to wait for word 7.';
+      btn.disabled = false; return;
+    }
+    rnnW[i].className = 'word on';
+    $('rnnStatus').textContent = 'turn ' + (i+1) + ' of 8 – reading "' + raceWords[i] + '"';
+    i++;
+  }, 420);
+  setTimeout(() => {
+    trW.forEach(w => w.className = 'word on');
+    $('trStatus').innerHTML = '<strong>1 turn.</strong> All 8 words read together.';
+    setTimeout(() => trW.forEach(w => w.className='word done'), 500);
+  }, 420);
+});
+
+/* ============ 2. GENERATIONS ============ */
+const gens = [
+  {n:'n-gram', y:'1980s', t:'Counting', d:'Store how often word pairs and triples appear, then bet on the most frequent one. Cheap and fast, but it forgets everything beyond the last two or three words, and a phrase never seen in the data has probability zero.'},
+  {n:'Feedforward net', y:'2003', t:'Fixed window', d:'Words become vectors and a small network reads a window of, say, five words. Unseen phrases stop being impossible – but the window size is decided by hand and never changes.'},
+  {n:'RNN', y:'2010', t:'Sequential memory', d:'The network keeps a hidden state and updates it word by word, so in theory the whole past is available. In practice the signal fades over long distances, and nothing can be computed in parallel.'},
+  {n:'LSTM / GRU', y:'2014', t:'Gated memory', d:'Gates decide what to keep and what to throw away, which rescues much longer dependencies. Translation quality jumps. The queue, however, is still there: one word per step.'},
+  {n:'Transformer', y:'2017', t:'Parallel attention', d:'Recurrence is deleted. Every word looks directly at every other word in a single step, so the whole sentence is processed at once and any two words are always one hop apart.'}
+];
+const genChips = $('genChips'), genPanel = $('genPanel');
+gens.forEach((g,i) => {
+  const c = el('span','chip', g.y + ' · ' + g.n);
+  c.addEventListener('click', () => {
+    genChips.querySelectorAll('.chip').forEach(x=>x.classList.remove('active'));
+    c.classList.add('active');
+    genPanel.innerHTML = '<h4>' + g.n + ' – ' + g.t + '</h4><p style="margin:0;">' + g.d + '</p>';
+  });
+  genChips.appendChild(c);
+  if (i === gens.length-1) setTimeout(()=>c.click(),0);
+});
+
+/* ============ 3. PROBLEM -> ANSWER ============ */
+const pains = [
+  {p:'Words wait in a queue', pd:'Step t cannot start before step t−1 is done.', a:'The whole sequence at once', ad:'One matrix multiplication covers every position, so a GPU is used fully.'},
+  {p:'Long training times', pd:'Weeks of computing for a large corpus.', a:'Overnight training', ad:'Parallel positions turned "train for three weeks" into "train tonight".'},
+  {p:'Distant words get lost', pd:'The link between word 2 and word 60 crosses 58 steps.', a:'Constant distance', ad:'Any two words are one attention step apart, whatever the gap.'},
+  {p:'Information fades', pd:'Repeated multiplication shrinks the signal to almost zero.', a:'Direct read', ad:'A word reads the original vector of any other word, with no chain in between.'},
+  {p:'Hard to scale', pd:'Bigger recurrent models do not train much faster on better hardware.', a:'Scales to billions', ad:'More parameters and more machines keep paying off – the base of every modern LLM.'}
+];
+const painGrid = $('painGrid');
+pains.forEach(p => {
+  const c = el('div','flip');
+  c.innerHTML = '<div class="face-a"><h4><i class="fas fa-circle-exclamation"></i> ' + p.p + '</h4><p>' + p.pd + '</p><span class="hint">click for the answer</span></div>'
+              + '<div class="face-b"><h4><i class="fas fa-circle-check"></i> ' + p.a + '</h4><p>' + p.ad + '</p><span class="hint">click to go back</span></div>';
+  c.addEventListener('click', () => c.classList.toggle('flipped'));
+  painGrid.appendChild(c);
+});
+
+/* ============ 4. ARCHITECTURE MAP ============ */
+const parts = {
+  'tok':     {b:'text \u2192 tokens', t:'Tokenizer', d:'Text is cut into known units. Frequent words stay whole, rare ones are split into pieces, so the model is never stopped by a word it has not seen.'},
+  'inemb':   {b:'id \u2192 vector', t:'Input embedding', d:'Each token id picks its row from a learned table of shape (vocabulary, 512). That row is the starting meaning of the word, before any context is added.'},
+  'pos':     {b:'order injection', t:'Positional encoding', d:'A vector that says "I am word 3" is added to each embedding. Without it the model would read the sentence as an unordered bag of words.'},
+  'self':    {b:'words meet words', t:'Multi-Head Self-Attention', d:'Every word looks at every other word and rebuilds itself with the context it needs. Several heads look in parallel, each for a different kind of relation. This is the only place in the whole model where positions exchange information.'},
+  'addnorm': {b:'LayerNorm(x + Sublayer(x))', t:'Add & Norm', d:'The input of the sublayer is added back to its output, then the numbers are rescaled to mean 0 and spread 1. The addition keeps the gradient road open, the rescaling keeps values in a familiar range.'},
+  'ffn':     {b:'each position alone', t:'Feed-Forward network', d:'Expand 512 to 2048, keep the useful signals, compress back to 512. The same weights are used at every position, so all positions run at the same time. About two thirds of the model\u2019s maths happens here.'},
+  'encout':  {b:'memory', t:'Encoder output', d:'After six blocks the encoder hands over one context vector per input token. The decoder will read this memory again at every step it writes.'},
+  'outemb':  {b:'shifted right', t:'Output embedding', d:'The words already written, embedded exactly like the input ones. "Shifted right" means the decoder is fed the answer one position late, so it never sees the word it is asked to predict.'},
+  'masked':  {b:'no peeking', t:'Masked Self-Attention', d:'The same operation as encoder attention, but positions to the right are hidden. Each word may use only what comes before it \u2014 otherwise the model would simply copy the answer during training.'},
+  'cross':   {b:'the bridge', t:'Cross-Attention', d:'The decoder asks the questions, the encoder memory gives the answers. This is where the input sentence actually enters the output sentence.'},
+  'linear':  {b:'512 \u2192 37 000', t:'Linear projection to vocabulary', d:'One score, called a logit, for every word in the vocabulary, at every position.'},
+  'softmax': {b:'logits \u2192 probabilities', t:'Softmax', d:'Scores become a probability distribution over the whole vocabulary. Training compares this distribution with the true next word using cross-entropy; generation samples from it or takes the maximum.'}
+};
+const encStack = [
+  {k:'encout', l:'Encoder output \u2192 memory'},
+  {div:'\u25b2 block repeated \u00d7 6 \u25b2'},
+  {k:'addnorm', l:'Add & Norm'},
+  {k:'ffn', l:'Feed-Forward network', c:'ffn'},
+  {k:'addnorm', l:'Add & Norm'},
+  {k:'self', l:'Multi-Head Self-Attention', c:'attn'},
+  {div:'\u25bc input side \u25bc'},
+  {k:'pos', l:'+ Positional encoding'},
+  {k:'inemb', l:'Input embedding'},
+  {k:'tok', l:'Tokenizer \u2014 text to tokens'}
+];
+const decStack = [
+  {k:'softmax', l:'Softmax \u2192 word probabilities'},
+  {k:'linear', l:'Linear projection to vocabulary'},
+  {div:'\u25b2 block repeated \u00d7 6 \u25b2'},
+  {k:'addnorm', l:'Add & Norm'},
+  {k:'ffn', l:'Feed-Forward network', c:'ffn'},
+  {k:'addnorm', l:'Add & Norm'},
+  {k:'cross', l:'Cross-Attention (looks at encoder)', c:'attn'},
+  {k:'addnorm', l:'Add & Norm'},
+  {k:'masked', l:'Masked Self-Attention', c:'attn'},
+  {div:'\u25bc output side \u25bc'},
+  {k:'pos', l:'+ Positional encoding'},
+  {k:'outemb', l:'Output embedding (shifted right)'}
+];
+function showPart(k){
+  const p = parts[k];
+  $('archPanel').innerHTML = '<span class="badge">' + p.b + '</span><h4>' + p.t + '</h4><p>' + p.d + '</p>';
+  document.querySelectorAll('.blk').forEach(b => b.classList.toggle('sel', b.dataset.k === k));
+}
+function buildTower(node, stack){
+  node.innerHTML = '';
+  stack.forEach(item => {
+    if (item.div) { node.appendChild(el('div','blk-div', item.div)); return; }
+    const b = el('div','blk' + (item.c ? ' ' + item.c : ''), item.l);
+    b.dataset.k = item.k;
+    b.addEventListener('click', () => showPart(item.k));
+    node.appendChild(b);
+  });
+}
+buildTower($('encTower'), encStack);
+buildTower($('decTower'), decStack);
+showPart('softmax');
+
+/* ============ 5. WORDS TO NUMBERS ============ */
+const embStages = [
+  { l:'raw text', t:'Three words on a screen',
+    v:'<div class="track" style="font-size:1.25rem"><span class="word">the cat sleeps</span></div>',
+    d:'To a computer this is a string of characters. There is no meaning in it, no order of importance, nothing to multiply. Everything below exists to fix that.' },
+  { l:'tokenise', t:'Cut into tokens',
+    v:'<div class="track">' + ['the','cat','sleeps'].map(w=>'<span class="word">'+w+'</span>').join('') + '</div>',
+    d:'A token is usually a word, sometimes a piece of one. A rare word like <code>unhappiness</code> is cut into <code>un</code> + <code>happi</code> + <code>ness</code>, so the model can still read words it has never met. Nothing is ever "unknown".' },
+  { l:'ids', t:'Every token gets an id',
+    v:'<div class="track">' + [['the',1042],['cat',88],['sleeps',5321]].map(([w,i])=>'<span class="word">'+w+'<br><span class="mono" style="color:#4d87b3;font-size:0.8rem">'+i+'</span></span>').join('') + '</div>',
+    d:'The id is only a name, not a value. Id 5321 is not "bigger" than id 88 in any useful sense &mdash; it is just the row number of that token in the vocabulary list.' },
+  { l:'lookup', t:'The id picks a row',
+    v:'<table class="lookup"><tr><td class="mono">86</td><td>cap</td><td class="mono">0.11 &nbsp; -0.42 &nbsp; 0.03 &nbsp; …</td></tr>'
+      + '<tr><td class="mono">87</td><td>car</td><td class="mono">-0.25 &nbsp; 0.60 &nbsp; 0.14 &nbsp; …</td></tr>'
+      + '<tr class="hit"><td class="mono">88</td><td>cat</td><td class="mono">0.42 &nbsp; 0.11 &nbsp; -0.38 &nbsp; …</td></tr>'
+      + '<tr><td class="mono">89</td><td>catch</td><td class="mono">0.07 &nbsp; -0.19 &nbsp; 0.55 &nbsp; …</td></tr></table>',
+    d:'The embedding table has one row per token in the vocabulary and 512 numbers per row: shape <span class="shape">(37 000, 512)</span>. Looking a word up costs nothing &mdash; it is just reading a row.' },
+  { l:'vector', t:'The row is the meaning',
+    v:'<div class="mono" style="font-size:0.9rem">cat &rarr; [ 0.42, 0.11, -0.38, 0.05, … ]</div>'
+      + '<div class="muted" style="margin-top:0.4rem">512 numbers &middot; all learned during training, none written by hand</div>',
+    d:'Nobody decides what each number means. They start random and are pushed around by training until they are useful. Afterwards some directions turn out to carry readable ideas &mdash; plural, gender, topic &mdash; but that is a result, not a design.' },
+  { l:'geometry', t:'Close meanings, close rows',
+    v:'<svg viewBox="0 0 420 180" width="420" height="180" style="max-width:100%;height:auto">'
+      + '<circle cx="80" cy="60" r="5" fill="#0b2a4a"/><text x="92" y="64" font-size="12" fill="#0b2a4a">cat</text>'
+      + '<circle cx="110" cy="82" r="5" fill="#0b2a4a"/><text x="122" y="86" font-size="12" fill="#0b2a4a">dog</text>'
+      + '<circle cx="92" cy="104" r="5" fill="#0b2a4a"/><text x="104" y="108" font-size="12" fill="#0b2a4a">horse</text>'
+      + '<circle cx="300" cy="50" r="5" fill="#4d87b3"/><text x="312" y="54" font-size="12" fill="#1a4a6e">king</text>'
+      + '<circle cx="330" cy="74" r="5" fill="#4d87b3"/><text x="342" y="78" font-size="12" fill="#1a4a6e">queen</text>'
+      + '<circle cx="296" cy="140" r="5" fill="#7fa9cc"/><text x="308" y="144" font-size="12" fill="#5f7d97">sleeps</text>'
+      + '<circle cx="266" cy="152" r="5" fill="#7fa9cc"/><text x="278" y="156" font-size="12" fill="#5f7d97">runs</text>'
+      + '<text x="12" y="172" font-size="10" fill="#7d93a8">a flat sketch of a 512-dimension space</text></svg>',
+    d:'Words used in similar places end up in similar places. That is what the encoder builds on: the sentence now enters the first block as a table of shape <span class="shape">(3 tokens, 512 numbers)</span>, and every later stage keeps that same shape.' }
+];
+let ei = 0;
+function renderEmb(){
+  const st = embStages[ei];
+  $('embBar').innerHTML = embStages.map((_,i)=>'<span class="' + (i<ei?'on':i===ei?'now':'') + '"></span>').join('');
+  $('embBody').innerHTML = '<div class="step-label">stage ' + (ei+1) + ' of ' + embStages.length + ' &middot; ' + st.l + '</div>'
+    + '<h4>' + st.t + '</h4><div style="margin:0.7rem 0">' + st.v + '</div><p style="margin:0">' + st.d + '</p>';
+  const body = $('embBody'); body.style.animation='none'; void body.offsetWidth; body.style.animation='';
+  $('embPrev').disabled = ei === 0;
+  $('embNext').disabled = ei === embStages.length - 1;
+  $('embNext').textContent = ei === embStages.length - 1 ? 'Ready for the encoder' : 'Next stage';
+}
+$('embNext').addEventListener('click', ()=>{ if (ei < embStages.length-1) { ei++; renderEmb(); } });
+$('embPrev').addEventListener('click', ()=>{ if (ei > 0) { ei--; renderEmb(); } });
+renderEmb();
+
+/* ============ 6. POSITION STAMP ============ */
+const sA = ['The','dog','bit','the','man'], sB = ['The','man','bit','the','dog'];
+let posOn = false;
+function renderPos(){
+  const draw = (arr, node) => {
+    node.innerHTML = '';
+    const list = posOn ? arr.map((w,i)=>[w,i+1]) : arr.slice().sort((a,b)=>a.toLowerCase()<b.toLowerCase()?-1:1).map(w=>[w,null]);
+    list.forEach(([w,p]) => {
+      const s = el('span','word', posOn ? w + ' <sub style="color:#4d87b3">' + p + '</sub>' : w);
+      node.appendChild(s);
+    });
+  };
+  draw(sA, $('sentA')); draw(sB, $('sentB'));
+  $('posVerdict').innerHTML = posOn
+    ? 'Every word now carries its place. The two sentences are finally different – and only one of them is bad news for the man.'
+    : 'Both bags hold exactly the same words. Without a position stamp the model cannot tell who bit whom.';
+  $('posBtn').innerHTML = posOn ? '<i class="fas fa-toggle-on"></i> Position stamp: ON' : '<i class="fas fa-toggle-off"></i> Position stamp: OFF';
+}
+$('posBtn').addEventListener('click', () => { posOn = !posOn; renderPos(); });
+renderPos();
+
+/* ============ 7. FORMULA + LAYERNORM ============ */
+const fparts = {
+  'norm': {t:'LayerNorm( … )', d:'Rescales the numbers of each word so their mean is 0 and their spread is 1. Without it, values drift bigger and bigger through the stack and training breaks.'},
+  'x':    {t:'x – the input', d:'What arrived from the layer below. It is kept, untouched, and reused a few characters later. That copy is the whole trick.'},
+  'plus': {t:'+ – the residual connection', d:'Addition, not replacement. Each sublayer proposes a change to the representation instead of rewriting it, so nothing useful is lost on the way up.'},
+  'sub':  {t:'Sublayer(x)', d:'Either self-attention or the feed-forward network. Everything else in the formula is the same for both – one coat, two contents.'}
+};
+document.querySelectorAll('[data-f]').forEach(c => c.addEventListener('click', () => {
+  document.querySelectorAll('[data-f]').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('[data-f="'+c.dataset.f+'"]').forEach(x=>x.classList.add('active'));
+  const f = fparts[c.dataset.f];
+  $('formulaPanel').innerHTML = '<h4>' + f.t + '</h4><p style="margin:0;">' + f.d + '</p>';
+}));
+$('formulaPanel').innerHTML = '<h4>One coat, two contents</h4><p style="margin:0;">Click a piece of the formula above to see what it does.</p>';
+
+let normVals = [];
+function newNorm(){
+  normVals = Array.from({length:6}, () => +(Math.random()*18-6).toFixed(1));
+  const m = normVals.reduce((a,b)=>a+b,0)/6;
+  const sd = Math.sqrt(normVals.reduce((a,b)=>a+(b-m)**2,0)/6);
+  $('normBefore').textContent = '[ ' + normVals.join(', ') + ' ]';
+  $('normBeforeStats').textContent = 'mean ' + m.toFixed(2) + ' · spread ' + sd.toFixed(2);
+  $('normAfter').textContent = '–'; $('normAfterStats').textContent = '';
+}
+$('normBtn').addEventListener('click', () => {
+  const m = normVals.reduce((a,b)=>a+b,0)/6;
+  const sd = Math.sqrt(normVals.reduce((a,b)=>a+(b-m)**2,0)/6) || 1;
+  const out = normVals.map(v => ((v-m)/sd).toFixed(2));
+  $('normAfter').textContent = '[ ' + out.join(', ') + ' ]';
+  $('normAfterStats').textContent = 'mean 0.00 · spread 1.00';
+});
+$('normNew').addEventListener('click', newNorm);
+newNorm();
+
+/* ============ 8. RESIDUAL ============ */
+function renderRes(on){
+  const layers = 6;
+  let h = '';
+  for (let i = 1; i <= layers; i++) {
+    const v = on ? 1 : Math.pow(0.55, i);
+    h += '<div style="margin:0.45rem 0;"><span class="muted">layer ' + (layers - i + 1) + '</span>'
+       + '<div class="bar-track"><div class="bar-fill" style="width:' + (v*100).toFixed(1) + '%;'
+       + (on ? '' : 'background:linear-gradient(90deg,#b45309,#f59e0b);') + '"></div></div>'
+       + '<span class="mono muted">signal ' + (v*100).toFixed(1) + '%</span></div>';
+  }
+  $('resBars').innerHTML = h;
+  $('resNote').textContent = on
+    ? 'The error signal reaches layer 1 at full strength. Depth becomes free.'
+    : 'After six layers only 3% of the signal survives. The first layers learn almost nothing.';
+  $('resOn').className = on ? 'btn' : 'btn ghost';
+  $('resOff').className = on ? 'btn ghost' : 'btn';
+}
+$('resOn').addEventListener('click', ()=>renderRes(true));
+$('resOff').addEventListener('click', ()=>renderRes(false));
+renderRes(false);
+
+/* ============ 9. SELF-ATTENTION ============ */
+const attWords = ['the','bank','of','the','river','was','quiet'];
+const attW = [
+  [0.30,0.35,0.05,0.05,0.15,0.05,0.05],
+  [0.04,0.20,0.07,0.05,0.42,0.09,0.13],
+  [0.05,0.30,0.10,0.05,0.35,0.08,0.07],
+  [0.05,0.06,0.08,0.19,0.50,0.07,0.05],
+  [0.05,0.25,0.10,0.08,0.30,0.10,0.12],
+  [0.05,0.20,0.05,0.05,0.15,0.20,0.30],
+  [0.04,0.15,0.04,0.04,0.18,0.25,0.30]
+];
+const attNotes = {
+  1:'"bank" spends most of its attention on "river" – that is how it learns it is a river bank and not a bank with money.',
+  4:'"river" looks back at "bank": attention runs in both directions inside the encoder.',
+  6:'"quiet" leans on "was" and "river" – an adjective looks for the thing it describes.'
+};
+const attSent = $('attSentence');
+attWords.forEach((w,i) => {
+  const s = el('span','word click', w);
+  s.addEventListener('click', () => {
+    attSent.querySelectorAll('.word').forEach(x=>x.className='word click');
+    s.className = 'word click on';
+    const row = attW[i];
+    $('attBars').innerHTML = row.map((v,j) =>
+      '<div style="display:flex;align-items:center;gap:0.6rem;margin:0.25rem 0;">'
+      + '<span class="mono" style="min-width:70px;text-align:right;">' + attWords[j] + '</span>'
+      + '<div class="bar-track" style="flex:1;"><div class="bar-fill" style="width:' + (v*200).toFixed(0) + '%"></div></div>'
+      + '<span class="mono muted" style="min-width:44px;">' + v.toFixed(2) + '</span></div>').join('');
+    $('attNote').textContent = attNotes[i] || 'The weights always add up to 1: attention shares a fixed budget of interest between the words.';
+  });
+  attSent.appendChild(s);
+});
+
+/* ============ 10. FFN ANIMATION ============ */
+const ffnObs = new IntersectionObserver((e)=>{ e.forEach(x=>{ if(x.isIntersecting){
+  $('ffn1').style.width='70px'; $('ffn2').style.width='0px';
+  setTimeout(()=>{ $('ffn2').style.width='240px'; }, 200);
+}});},{threshold:0.4});
+ffnObs.observe($('ffn2'));
+
+/* ============ 12. DATA FLOW ============ */
+const flow = [
+  {t:'Raw text', s:'"the cat sleeps"', d:'Three words of plain text. Nothing numeric yet.'},
+  {t:'Tokenise', s:'(3)', d:'Text is cut into known units and each unit gets an id: [1042, 88, 5321]. Rare words are cut into pieces, so nothing is ever out of vocabulary.'},
+  {t:'Embedding lookup', s:'(3, 512)', d:'Each id picks its row from the embedding table. Three rows of 512 numbers now stand for the sentence.'},
+  {t:'Add position', s:'(3, 512)', d:'A position vector is added to each row. The shape does not change – order is smuggled inside the numbers themselves.'},
+  {t:'Encoder × 6', s:'(3, 512)', d:'Attention then feed-forward, six times. The shape never changes; only the meaning inside each row gets richer. Row 2 is no longer just "cat" – it is "cat, subject of sleeps".'},
+  {t:'Decoder × 6', s:'(t, 512)', d:'The decoder holds t words written so far. Masked attention looks at itself, cross-attention reads the encoder output, feed-forward finishes the job.'},
+  {t:'Linear', s:'(t, 37000)', d:'One score per word in the whole vocabulary, for every position.'},
+  {t:'Softmax → next word', s:'(t, 37000)', d:'Scores become probabilities that sum to 1. The best one is written down, added to the input, and the decoder runs again.'}
+];
+let fi = 0;
+function renderFlow(){
+  const f = flow[fi];
+  $('flowPanel').innerHTML = '<div class="muted">stage ' + (fi+1) + ' of ' + flow.length + '</div><h4>' + f.t
+    + '</h4><div class="shape" style="margin-bottom:0.5rem">' + f.s + '</div><p style="margin:0;">' + f.d + '</p>';
+  $('flowDots').innerHTML = flow.map((_,i)=>'<div class="dot'+(i<=fi?' on':'')+'"></div>').join('');
+  $('flowPrev').disabled = fi === 0; $('flowNext').disabled = fi === flow.length-1;
+}
+$('flowNext').addEventListener('click', ()=>{ if (fi<flow.length-1){fi++;renderFlow();} });
+$('flowPrev').addEventListener('click', ()=>{ if (fi>0){fi--;renderFlow();} });
+renderFlow();
+
+/* ============ 13. PARAMETERS ============ */
+let twoStacks = true;
+const presets = {
+  'Transformer base (2017)': {d:512, f:2048, n:6, v:37000, two:true},
+  'Transformer big': {d:1024, f:4096, n:6, v:37000, two:true},
+  'BERT base': {d:768, f:3072, n:12, v:30000, two:false},
+  'GPT-2 small': {d:768, f:3072, n:12, v:50000, two:false}
+};
+function calcParams(){
+  const d = +$('sD').value, f = +$('sF').value, n = +$('sN').value, v = +$('sV').value;
+  $('vD').textContent = d; $('vF').textContent = f; $('vN').textContent = n; $('vV').textContent = fmt(v);
+  const attn = twoStacks ? n*(4*d*d) + n*(8*d*d) : n*(4*d*d);
+  const ffn  = (twoStacks ? 2*n : n) * (2*d*f);
+  const emb  = v*d;
+  const tot  = attn + ffn + emb;
+  $('paramTotal').textContent = fmt(tot) + ' parameters';
+  const pct = x => (x/tot*100);
+  $('paramSplit').innerHTML =
+      '<div style="flex:0 0 '+pct(attn)+'%;background:#0b2a4a">'+(pct(attn)>8?Math.round(pct(attn))+'%':'')+'</div>'
+    + '<div style="flex:0 0 '+pct(ffn)+'%;background:#1a4a6e">'+(pct(ffn)>8?Math.round(pct(ffn))+'%':'')+'</div>'
+    + '<div style="flex:0 0 '+pct(emb)+'%;background:#7fa9cc">'+(pct(emb)>8?Math.round(pct(emb))+'%':'')+'</div>';
+  $('paramLegend').innerHTML = '<span style="color:#0b2a4a">■</span> attention ' + fmt(attn)
+    + ' &nbsp; <span style="color:#1a4a6e">■</span> feed-forward ' + fmt(ffn)
+    + ' &nbsp; <span style="color:#7fa9cc">■</span> embeddings ' + fmt(emb)
+    + ' &nbsp;– with d_ff = 4·d, the feed-forward part always costs twice the attention part.';
+  $('stackBtn').innerHTML = twoStacks
+    ? '<i class="fas fa-layer-group"></i> Two stacks (encoder + decoder)'
+    : '<i class="fas fa-layer-group"></i> One stack (BERT / GPT style)';
+}
+['sD','sF','sN','sV'].forEach(id => $(id).addEventListener('input', calcParams));
+$('stackBtn').addEventListener('click', ()=>{ twoStacks = !twoStacks; calcParams(); });
+Object.keys(presets).forEach((k,i) => {
+  const c = el('span','chip',k);
+  c.addEventListener('click', ()=>{
+    $('presetChips').querySelectorAll('.chip').forEach(x=>x.classList.remove('active')); c.classList.add('active');
+    const p = presets[k]; $('sD').value=p.d; $('sF').value=p.f; $('sN').value=p.n; $('sV').value=p.v; twoStacks=p.two; calcParams();
+  });
+  $('presetChips').appendChild(c);
+  if (i===0) setTimeout(()=>c.click(),0);
+});
+
+/* ============ 14. FAMILIES ============ */
+const fams = {
+  'Encoder only': {m:'BERT · RoBERTa · DeBERTa', d:'Keep the reading tower, throw the writing tower away. Every word sees the full sentence in both directions, which is perfect for judging text: classification, named entities, search, sentence similarity. It cannot write a long answer, because it was never trained to continue text.'},
+  'Decoder only': {m:'GPT · LLaMA · Gemma · Qwen · Aya', d:'Keep the writing tower. Masked attention means the model always predicts the next token from the tokens before it, so it can generate for as long as you let it. Every chat assistant you have used is this family, made very large.'},
+  'Encoder + decoder': {m:'T5 · BART · the original 2017 model', d:'Keep both towers. One reads a whole input, the other writes a new sequence conditioned on it. Best when input and output are different texts: translation, summarising, correcting.'}
+};
+Object.keys(fams).forEach((k,i) => {
+  const c = el('span','chip',k);
+  c.addEventListener('click', ()=>{
+    $('famChips').querySelectorAll('.chip').forEach(x=>x.classList.remove('active')); c.classList.add('active');
+    $('famPanel').innerHTML = '<h4>' + k + '</h4><div class="muted" style="margin-bottom:0.4rem">' + fams[k].m + '</div><p style="margin:0;">' + fams[k].d + '</p>';
+  });
+  $('famChips').appendChild(c);
+  if (i===1) setTimeout(()=>c.click(),0);
+});
+
+/* ============ 15. TRAINING ============ */
+const trainSteps = [
+  {i:'fa-file-lines', t:'1 · Show the correct past', d:'The decoder receives the true words up to position t, never its own guesses.'},
+  {i:'fa-dice-d20',  t:'2 · Predict every next word', d:'One probability distribution per position, all computed in the same pass.'},
+  {i:'fa-ruler',     t:'3 · Measure the surprise', d:'Cross-entropy loss: how much probability did the model give to the word that was actually there?'},
+  {i:'fa-arrows-rotate', t:'4 · Push the weights', d:'Backpropagation sends the error down through the residual roads and every weight moves a little.'}
+];
+$('trainGrid').innerHTML = trainSteps.map(s =>
+  '<div class="panel tint" style="margin:0;"><i class="fas ' + s.i + '" style="color:#1a4a6e;font-size:1.3rem"></i>'
+  + '<h4 style="margin:0.4rem 0 0.2rem;color:#0b2a4a">' + s.t + '</h4><p class="muted" style="margin:0;">' + s.d + '</p></div>').join('');
+
+/* ============ 17. STRENGTHS / LIMITS ============ */
+const good = [
+  ['Parallel training','Every position is computed at the same moment, so a GPU is used fully. This is what turned "train for three weeks" into "train overnight".'],
+  ['Constant path length','Two words are always one attention step apart, whatever the distance. Agreement, pronouns and discourse links become learnable.'],
+  ['Stable depth','Residual connections plus layer normalisation make stacks of 6, 24 or 96 blocks trainable with plain gradient descent.'],
+  ['One design for everything','The same block handles translation, classification, code – and with a different input layer, images and audio.'],
+  ['Transfer learning by default','Pre-train once on raw text, fine-tune cheaply on a small labelled set. Task-specific architectures mostly disappeared.']
+];
+const bad = [
+  ['Quadratic cost','Doubling the input multiplies attention work by four. Books and long conversations stay expensive.'],
+  ['No built-in sense of order','Order must be injected by hand. A poor scheme hurts generalisation to lengths never seen in training.'],
+  ['Writing is still sequential','Training is parallel, generation is not: one full forward pass per token produced.'],
+  ['Hungry for data and compute','The helpful assumptions built into RNNs and CNNs must now be learned from examples, which means many of them.'],
+  ['Hard to explain','Attention weights can be read, but reading them is not the same as explaining a decision.']
+];
+function buildList(node, items, icon){
+  node.innerHTML = '';
+  items.forEach(([t,d]) => {
+    const row = el('div','', '<div style="display:flex;gap:0.5rem;align-items:baseline;cursor:pointer;padding:0.45rem 0;border-bottom:1px solid #eceff5">'
+      + '<i class="fas ' + icon + '" style="color:#1a4a6e;width:1.2rem"></i><strong style="font-size:0.94rem">' + t + '</strong>'
+      + '<i class="fas fa-chevron-down muted" style="margin-left:auto;font-size:0.75rem"></i></div>'
+      + '<p class="muted" style="display:none;padding:0.3rem 0 0.6rem 1.7rem;margin:0">' + d + '</p>');
+    const head = row.firstChild, body = row.lastChild;
+    head.addEventListener('click', ()=>{ const o = body.style.display === 'none'; body.style.display = o ? 'block' : 'none'; head.querySelector('.fa-chevron-down, .fa-chevron-up').className = o ? 'fas fa-chevron-up muted' : 'fas fa-chevron-down muted'; });
+    node.appendChild(row);
+  });
+}
+buildList($('goodList'), good, 'fa-plus');
+buildList($('badList'), bad, 'fa-minus');
+
+/* ============ SCROLL ANIMATIONS ============ */
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
+document.querySelectorAll('.fade-up, .draw-svg').forEach(x => observer.observe(x));
+
+/* ============ HEADER NAVIGATION ============ */
+const pages = [
+  {file:'Transformer_Architecture.html', name:'Lesson 01 - Transformer Architecture'},
+  {file:'Positional_Encoding.html', name:'Lesson 02 - Positional Encoding'},
+  {file:'Attention_Mechanisms_in_Transformers.html', name:'Lesson 03 - Attention Mechanisms'},
+  {file:'Residual_LayerNorm_FFN_AddNorm.html', name:'Lesson 04 - Residual Connections & LayerNorm'},
+  {file:'Chapter 08.html', name:'Chapter 08 - Distributed Representations'}
+];
+const currentFile = window.location.pathname.split('/').pop() || 'Transformer_Architecture.html';
+let currentIndex = pages.findIndex(p => p.file === currentFile);
+if (currentIndex === -1) currentIndex = 0;
+
+const prevBtn = $('prevBtn');
+const nextBtn = $('nextBtn');
+
+function updateNav(){
+  if (currentIndex > 0) {
+    prevBtn.href = pages[currentIndex - 1].file;
+    prevBtn.classList.remove('disabled');
+  } else {
+    prevBtn.classList.add('disabled');
+  }
+  
+  if (currentIndex < pages.length - 1) {
+    nextBtn.href = pages[currentIndex + 1].file;
+    nextBtn.classList.remove('disabled');
+  } else {
+    nextBtn.classList.add('disabled');
+  }
+}
+
+prevBtn.addEventListener('click', (e) => {
+  if (currentIndex === 0) e.preventDefault();
+});
+
+nextBtn.addEventListener('click', (e) => {
+  if (currentIndex === pages.length - 1) e.preventDefault();
+});
+
+updateNav();
+</script>
+</body>
+</html>

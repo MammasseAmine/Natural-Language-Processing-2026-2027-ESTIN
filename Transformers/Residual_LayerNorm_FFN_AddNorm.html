@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 08 – Residual Connections, LayerNorm, FFN & Add & Norm</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family:'Inter', sans-serif; background:#f4f7fc; color:#1e293b; min-height:100vh; line-height:1.6; }
+.presentation-card { width:100%; background:#fff; box-shadow:0 4px 24px rgba(0,20,40,0.06); overflow:hidden; }
+code, .mono { font-family:'JetBrains Mono', monospace; }
+
+/* HERO */
+.hero { background:linear-gradient(145deg,#0b2a4a 0%,#1a4a6e 100%); padding:2.2rem 3rem; color:#fff; text-align:center; position:relative; }
+.hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:0.4rem; }
+.hero .chapter-badge { display:inline-block; background:rgba(255,255,255,0.15); backdrop-filter:blur(4px); padding:0.3rem 1.5rem; border-radius:100px; font-size:0.95rem; font-weight:500; letter-spacing:0.5px; border:1px solid rgba(255,255,255,0.15); margin-top:0.5rem; }
+.hero p.sub { margin-top:0.8rem; color:#cfe0f0; font-size:0.95rem; max-width:640px; margin-left:auto; margin-right:auto; }
+.hero-nav { position:absolute; top:50%; transform:translateY(-50%); width:3.2rem; height:3.2rem; display:flex; align-items:center; justify-content:center; border:1px solid rgba(255,255,255,0.3); border-radius:50%; background:rgba(255,255,255,0.08); color:#fff; font-size:1.35rem; text-decoration:none; transition:background 0.2s ease, transform 0.2s ease; cursor:pointer; }
+.hero-nav:hover { background:rgba(255,255,255,0.2); transform:translateY(-50%) scale(1.05); }
+.hero-nav.disabled { background:rgba(255,255,255,0.05); color:rgba(255,255,255,0.4); cursor:default; pointer-events:none; }
+.hero-nav.prev { left:1.2rem; }
+.hero-nav.next { right:1.2rem; }
+
+.content { padding:2.5rem 3rem 3rem; width:100%; }
+
+.section-title { font-size:1.32rem; font-weight:700; margin-bottom:1.1rem; display:flex; align-items:center; gap:0.75rem; color:#0b2a4a; }
+.section-title i { color:#1a4a6e; font-size:1.35rem; width:2rem; text-align:center; }
+.title-line { flex:1; height:2px; background:linear-gradient(90deg,#dce5ef,transparent); margin-left:0.5rem; }
+
+.fade-up { opacity:0; transform:translateY(20px); transition:opacity 0.7s ease, transform 0.7s ease; }
+.fade-up.visible { opacity:1; transform:translateY(0); }
+
+.draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline {
+  stroke-dasharray:1000; stroke-dashoffset:1000; transition:stroke-dashoffset 1.4s ease-in-out;
+}
+.draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect, .draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset:0; }
+
+p { margin-bottom:0.9rem; }
+strong { color:#0b2a4a; }
+
+/* GRIDS & CARDS */
+.comparison-grid { display:flex; flex-wrap:wrap; gap:2rem; margin:1.5rem 0 2rem; }
+.comp-col { flex:1; min-width:280px; background:#f8faff; border-radius:1rem; padding:1.5rem; border:1px solid #e9edf2; }
+.comp-col h3 { font-weight:700; color:#0b2a4a; margin-bottom:0.8rem; display:flex; align-items:center; gap:0.4rem; }
+.comp-col ul { list-style:none; padding:0; }
+.comp-col li { padding:0.4rem 0; border-bottom:1px solid #eceff5; display:flex; align-items:baseline; gap:0.5rem; font-size:0.95rem; }
+.comp-col li i { color:#1a4a6e; width:1.2rem; text-align:center; }
+
+.card-row { display:flex; flex-wrap:wrap; gap:1.5rem; margin:0 0 1.5rem; }
+.mini-card { flex:1; min-width:210px; background:#f0f6fe; border-radius:1rem; padding:1.2rem; }
+.mini-card i { color:#1a4a6e; font-size:1.3rem; }
+.mini-card h4 { margin:0.5rem 0 0.3rem; color:#0b2a4a; }
+.mini-card p { font-size:0.9rem; margin-bottom:0; }
+
+.formula-box { background:#0b2a4a; color:#eaf2fb; border-radius:0.9rem; padding:1.1rem 1.5rem; font-family:'JetBrains Mono',monospace; font-size:1.05rem; margin:1rem 0 1.5rem; overflow-x:auto; }
+.formula-box .dim { color:#8fb4d6; }
+
+.callout { background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e; margin:1rem 0 2rem; }
+.callout p { font-weight:500; font-size:1.02rem; margin-bottom:0; }
+
+.warn-callout { background:#fef9f0; border:1px solid #f0e0c0; border-radius:1rem; padding:1.5rem; margin:1.5rem 0 2rem; }
+
+/* FLOW DIAGRAM */
+.flow-wrap { display:flex; justify-content:center; margin:1.5rem 0 1rem; }
+.flow-box { fill:#f8faff; stroke:#1a4a6e; stroke-width:2; }
+.flow-box.hl { fill:#e6f0fa; stroke:#0b2a4a; stroke-width:2.5; }
+.skip-path { stroke-dasharray:7 6 !important; stroke-dashoffset:0 !important; animation:skipflow 1.6s linear infinite; }
+@keyframes skipflow { to { stroke-dashoffset:-26; } }
+.flow-legend { display:flex; justify-content:center; gap:1.8rem; flex-wrap:wrap; margin:0.6rem 0 0.8rem; font-size:0.85rem; color:#5f7d97; }
+.legend-item { display:flex; align-items:center; gap:0.5rem; }
+.legend-swatch { width:26px; height:0; border-top:3px solid #1a4a6e; display:inline-block; }
+.legend-swatch.skip { border-top:3px dashed #dc6b6b; }
+
+/* INTERACTIVE WIDGET SHELL */
+.widget { background:#f8faff; border:1px solid #dce5ef; border-radius:1rem; padding:1.6rem; margin:1rem 0 2rem; }
+.widget-label { font-weight:700; color:#0b2a4a; font-size:0.95rem; margin-bottom:1rem; display:flex; align-items:center; gap:0.5rem; }
+.widget-label i { color:#1a4a6e; }
+.vec-row { display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; margin-bottom:0.9rem; }
+.vec-row .tag { font-family:'JetBrains Mono',monospace; font-weight:600; color:#0b2a4a; min-width:2.6rem; }
+.vec-row input[type=number] {
+  width:64px; padding:0.4rem 0.5rem; border:1px solid #cbd8e6; border-radius:0.5rem; font-family:'JetBrains Mono',monospace; text-align:center; font-size:0.95rem; background:#fff;
+}
+.vec-row input[type=number]:focus { outline:2px solid #1a4a6e; }
+.plus-sign, .eq-sign { font-weight:700; color:#8aa2b8; font-size:1.1rem; }
+.result-row { margin-top:0.8rem; padding-top:0.9rem; border-top:1px dashed #cbd8e6; display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; }
+.result-row .tag { color:#0b2a4a; }
+.result-chip { background:#0b2a4a; color:#fff; font-family:'JetBrains Mono',monospace; padding:0.35rem 0.7rem; border-radius:0.5rem; font-size:0.9rem; font-weight:600; }
+
+.slider-row { display:flex; align-items:center; gap:1rem; margin-bottom:1rem; flex-wrap:wrap; }
+.slider-row label { min-width:140px; font-size:0.9rem; font-weight:600; color:#0b2a4a; }
+.slider-row input[type=range] { flex:1; min-width:180px; accent-color:#1a4a6e; }
+.slider-val { font-family:'JetBrains Mono',monospace; background:#0b2a4a; color:#fff; padding:0.25rem 0.6rem; border-radius:0.4rem; min-width:56px; text-align:center; font-size:0.85rem; }
+
+.dim-explorer-visual { display:flex; align-items:center; justify-content:center; gap:0.6rem; margin:1.2rem 0; flex-wrap:wrap; }
+.dim-block { text-align:center; }
+.dim-block .box { background:#0b2a4a; color:#fff; border-radius:0.6rem; padding:0.7rem 0.5rem; font-family:'JetBrains Mono',monospace; font-weight:700; transition:width 0.3s ease, background 0.3s ease; display:flex; align-items:center; justify-content:center; }
+.dim-block .lbl { font-size:0.78rem; color:#5f7d97; margin-top:0.4rem; }
+.dim-arrow { color:#8aa2b8; font-size:1.2rem; }
+.widget-intro { font-size:0.88rem; color:#5f7d97; margin:-0.3rem 0 1.2rem; }
+.widget-story { font-size:0.92rem; color:#334155; text-align:center; margin:1.1rem 0 0.3rem; }
+.widget-story strong { color:#0b2a4a; }
+.param-readout { text-align:center; margin-top:0.6rem; font-size:1rem; }
+.param-readout .big { font-size:1.6rem; font-weight:800; color:#0b2a4a; }
+
+/* TOGGLE */
+.toggle-bar { display:flex; gap:0; background:#eef2f8; border-radius:100px; padding:4px; width:fit-content; margin:0 auto 1.6rem; }
+.toggle-btn { border:none; background:transparent; padding:0.55rem 1.4rem; border-radius:100px; font-weight:600; font-size:0.9rem; cursor:pointer; color:#5f7d97; transition:all 0.25s ease; font-family:'Inter',sans-serif; }
+.toggle-btn.active { background:#0b2a4a; color:#fff; box-shadow:0 2px 8px rgba(11,42,74,0.25); }
+.toggle-panel { display:none; }
+.toggle-panel.active { display:block; animation:fadeIn 0.4s ease; }
+@keyframes fadeIn { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+
+/* ACCORDION MYTHS */
+.myth { border:1px solid #e9edf2; border-radius:0.8rem; margin-bottom:0.8rem; overflow:hidden; background:#fff; }
+.myth-q { display:flex; align-items:center; justify-content:space-between; padding:1rem 1.3rem; cursor:pointer; font-weight:600; color:#0b2a4a; gap:1rem; }
+.myth-q:hover { background:#f8faff; }
+.myth-q .chev { transition:transform 0.3s ease; color:#1a4a6e; flex-shrink:0; }
+.myth.open .chev { transform:rotate(180deg); }
+.myth-a { max-height:0; overflow:hidden; transition:max-height 0.35s ease; }
+.myth.open .myth-a { max-height:220px; }
+.myth-a-inner { padding:0 1.3rem 1.1rem; display:flex; gap:0.7rem; align-items:flex-start; font-size:0.93rem; color:#334155; }
+.myth-a-inner i { color:#dc6b6b; margin-top:0.2rem; }
+
+/* DEGRADATION CHART (dark experiment panel) */
+.exp-panel { background:#0d1526; border:1px solid rgba(148,163,184,0.15); border-radius:1rem; padding:1.4rem 1.5rem 1.6rem; margin:1.5rem 0 1rem; }
+.exp-comment { font-family:'JetBrains Mono',monospace; font-size:0.85rem; color:#5b7fa6; margin-bottom:1rem; }
+.exp-btn-row { display:flex; gap:0.6rem; flex-wrap:wrap; margin-bottom:1.2rem; }
+.exp-btn { font-family:'JetBrains Mono',monospace; font-size:0.85rem; background:transparent; border:1px solid rgba(148,163,184,0.3); color:#94a3b8; padding:0.45rem 1rem; border-radius:0.6rem; cursor:pointer; transition:all 0.2s ease; }
+.exp-btn:hover { border-color:rgba(148,163,184,0.55); color:#cbd5e1; }
+.exp-btn.active { border-color:#f5a623; color:#f5a623; background:rgba(245,166,35,0.08); box-shadow:0 0 0 1px rgba(245,166,35,0.15); }
+.exp-chart-box { background:#0a1120; border:1px solid rgba(148,163,184,0.12); border-radius:0.8rem; padding:0.5rem 0.5rem 0; overflow:hidden; }
+#degradeLine, #degradeGlow { transition: d 0.6s ease, stroke 0.6s ease; }
+#degradeLabel { transition: fill 0.6s ease; }
+.exp-caption { color:#475569; font-style:italic; font-size:0.95rem; }
+.exp-caption strong { color:#0b2a4a; font-style:normal; }
+
+/* PHILOSOPHY CARDS */
+.phil-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:1rem; margin-top:1.2rem; }
+.phil-card { background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:0.9rem; padding:1.1rem; text-align:center; }
+.phil-card i { font-size:1.4rem; margin-bottom:0.5rem; }
+.phil-card h5 { font-size:0.95rem; margin-bottom:0.3rem; }
+.phil-card p { font-size:0.8rem; color:#cfe0f0; margin-bottom:0; }
+
+.msg-bubble-code { background:#fff; border-radius:0.7rem; padding:0.6rem 1rem; font-family:'JetBrains Mono',monospace; box-shadow:0 2px 8px rgba(0,0,0,0.04); display:inline-block; }
+
+@media (max-width:768px) {
+  .hero { padding:1.7rem 1.3rem; } .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .content { padding:1.6rem 1.2rem; }
+  .phil-grid { grid-template-columns:repeat(2,1fr); }
+  .dim-explorer-visual { gap:0.3rem; }
+  .hero-nav { width:2.6rem; height:2.6rem; font-size:1.1rem; }
+  .hero-nav.prev { left:0.65rem; }
+  .hero-nav.next { right:0.65rem; }
+}
+</style>
+</head>
+<body>
+<div class="presentation-card">
+
+<header class="hero">
+  <a class="hero-nav prev" id="prevBtn" href="./Attention_Mechanisms_in_Transformers.html" aria-label="Previous lesson" title="Previous lesson"><i class="fas fa-chevron-left"></i></a>
+  <a class="hero-nav next" id="nextBtn" href="../Pre-trained Language Models/Chapter_09.html" aria-label="Next lesson" title="Next lesson"><i class="fas fa-chevron-right"></i></a>
+  <h1>Residual Connections, LayerNorm, FFN & Add & Norm</h1>
+  <div class="chapter-badge">The Engine Behind Every Transformer Block</div>
+</header>
+
+<div class="content">
+
+  <!-- 1. THE PROBLEM -->
+  <div class="section-title fade-up"><i class="fas fa-chart-line"></i> Why Deep Networks Struggle<span class="title-line"></span></div>
+  <div class="fade-up">
+    <p>In 2015, researchers trained two plain networks – one with <strong>18 layers</strong>, one with <strong>56 layers</strong> – and measured training error. The result was strange: the deeper network did <em>worse</em>.</p>
+  </div>
+
+  <div class="exp-panel fade-up">
+    <div class="exp-comment">// Why this chapter exists – stacking plain layers, no residuals</div>
+    <div class="exp-btn-row" id="layerBtns">
+      <button class="exp-btn" data-layers="4">4 layers</button>
+      <button class="exp-btn" data-layers="12">12 layers</button>
+      <button class="exp-btn" data-layers="24">24 layers</button>
+      <button class="exp-btn" data-layers="48">48 layers</button>
+      <button class="exp-btn active" data-layers="96">96 layers</button>
+    </div>
+    <div class="exp-chart-box">
+      <svg id="degradeSvg" width="100%" height="220" viewBox="0 0 600 220" preserveAspectRatio="none">
+        <defs>
+          <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="4" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <line x1="40" y1="20" x2="40" y2="185" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+        <line x1="40" y1="185" x2="580" y2="185" stroke="rgba(148,163,184,0.25)" stroke-width="1"/>
+        <text id="degradeLabel" x="70" y="70" font-size="12" font-family="'JetBrains Mono',monospace" font-weight="600"></text>
+        <path id="degradeGlow" fill="none" stroke-width="4" opacity="0.35" filter="url(#glow)"/>
+        <path id="degradeLine" fill="none" stroke-width="2"/>
+        <text x="42" y="205" font-size="11" fill="#64748b" font-family="'JetBrains Mono',monospace">err</text>
+        <text x="548" y="205" font-size="11" fill="#64748b" font-family="'JetBrains Mono',monospace">steps</text>
+      </svg>
+    </div>
+  </div>
+  <p class="fade-up exp-caption" id="degradeCaption" style="text-align:center;">More layers, more error – on the <em>training</em> set. That rules out overfitting.</p>
+
+  <div class="card-row fade-up">
+    <div class="mini-card"><i class="fas fa-ban"></i><h4>Not overfitting</h4><p>Overfitting means training error is low but test error is high. Here training error itself goes up – this is an optimization failure.</p></div>
+    <div class="mini-card"><i class="fas fa-water"></i><h4>Not (only) vanishing gradients</h4><p>Even with careful initialization and batch norm, the problem stays. Stacking many nonlinear layers is just hard to optimize.</p></div>
+    <div class="mini-card"><i class="fas fa-lightbulb"></i><h4>The fix looks too simple</h4><p>Let each layer learn a small correction on top of its input, instead of the whole transformation from scratch. That's a residual connection.</p></div>
+  </div>
+  <div class="callout fade-up">
+    <p>A Transformer encoder stacks 6, 12, even 96+ identical blocks. Without the tools in this chapter, none of those numbers would actually train.</p>
+  </div>
+
+  <!-- 2. WHERE IT LIVES -->
+  <div class="section-title fade-up"><i class="fas fa-location-dot"></i> Where These Pieces Live in a Transformer<span class="title-line"></span></div>
+  <p class="fade-up">Every encoder layer repeats the same four-step pattern. The decoder repeats it too, with one extra attention step for looking at the encoder's output.</p>
+
+  <div class="flow-wrap fade-up">
+    <svg class="draw-svg" width="480" height="420" viewBox="0 0 480 420">
+      <rect class="flow-box" x="140" y="10" width="200" height="46" rx="10"/>
+      <text x="240" y="38" text-anchor="middle" font-size="13" font-weight="600" fill="#0b2a4a">Input Embeddings</text>
+      <line x1="240" y1="56" x2="240" y2="86" stroke="#1a4a6e" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect class="flow-box" x="120" y="86" width="240" height="46" rx="10"/>
+      <text x="240" y="114" text-anchor="middle" font-size="13" font-weight="600" fill="#0b2a4a">Multi-Head Attention</text>
+      <line x1="240" y1="132" x2="240" y2="162" stroke="#1a4a6e" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect class="flow-box hl" x="140" y="162" width="200" height="46" rx="10"/>
+      <text x="240" y="190" text-anchor="middle" font-size="13" font-weight="700" fill="#0b2a4a">Add & Norm</text>
+      <line x1="240" y1="208" x2="240" y2="238" stroke="#1a4a6e" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect class="flow-box" x="120" y="238" width="240" height="46" rx="10"/>
+      <text x="240" y="266" text-anchor="middle" font-size="13" font-weight="600" fill="#0b2a4a">Feed-Forward Network</text>
+      <line x1="240" y1="284" x2="240" y2="314" stroke="#1a4a6e" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <rect class="flow-box hl" x="140" y="314" width="200" height="46" rx="10"/>
+      <text x="240" y="342" text-anchor="middle" font-size="13" font-weight="700" fill="#0b2a4a">Add & Norm</text>
+      <line x1="240" y1="360" x2="240" y2="390" stroke="#1a4a6e" stroke-width="2" marker-end="url(#arrow)"/>
+
+      <text x="240" y="410" text-anchor="middle" font-size="13" font-weight="700" fill="#1a4a6e">Output → next layer</text>
+
+      <!-- skip paths -->
+      <path class="skip-path" id="skipPath1" d="M 240 71 C 68 71, 68 185, 136 185" fill="none" stroke="#dc6b6b" stroke-width="2.2" marker-end="url(#skipArrow)"/>
+      <path class="skip-path" id="skipPath2" d="M 240 223 C 68 223, 68 337, 136 337" fill="none" stroke="#dc6b6b" stroke-width="2.2" marker-end="url(#skipArrow)"/>
+
+      <!-- traveling dots along the skip paths -->
+      <circle r="4" fill="#ff8a8a">
+        <animateMotion dur="2.6s" repeatCount="indefinite" path="M 240 71 C 68 71, 68 185, 136 185"/>
+      </circle>
+      <circle r="4" fill="#ff8a8a">
+        <animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite" path="M 240 71 C 68 71, 68 185, 136 185"/>
+      </circle>
+      <circle r="4" fill="#ff8a8a">
+        <animateMotion dur="2.6s" repeatCount="indefinite" path="M 240 223 C 68 223, 68 337, 136 337"/>
+      </circle>
+      <circle r="4" fill="#ff8a8a">
+        <animateMotion dur="2.6s" begin="1.3s" repeatCount="indefinite" path="M 240 223 C 68 223, 68 337, 136 337"/>
+      </circle>
+
+      <!-- branch points (x copied here) -->
+      <circle cx="240" cy="71" r="4.5" fill="#dc6b6b"/>
+      <text x="248" y="66" font-size="10" fill="#dc6b6b" font-weight="700">x</text>
+      <circle cx="240" cy="223" r="4.5" fill="#dc6b6b"/>
+      <text x="248" y="218" font-size="10" fill="#dc6b6b" font-weight="700">x</text>
+
+      <!-- merge points (+) -->
+      <circle cx="140" cy="185" r="10" fill="#fff" stroke="#dc6b6b" stroke-width="2"/>
+      <text x="140" y="189" text-anchor="middle" font-size="13" fill="#dc6b6b" font-weight="700">+</text>
+      <circle cx="140" cy="337" r="10" fill="#fff" stroke="#dc6b6b" stroke-width="2"/>
+      <text x="140" y="341" text-anchor="middle" font-size="13" fill="#dc6b6b" font-weight="700">+</text>
+
+      <defs>
+        <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+          <path d="M0,0 L8,4 L0,8 Z" fill="#1a4a6e"/>
+        </marker>
+        <marker id="skipArrow" markerWidth="9" markerHeight="9" refX="5" refY="4.5" orient="auto">
+          <path d="M0,0 L9,4.5 L0,9 Z" fill="#dc6b6b"/>
+        </marker>
+      </defs>
+    </svg>
+  </div>
+  <div class="flow-legend fade-up">
+    <span class="legend-item"><span class="legend-swatch main"></span> Main path – the representation being transformed</span>
+    <span class="legend-item"><span class="legend-swatch skip"></span> Skip path – the original input, carried forward untouched</span>
+  </div>
+  <p class="fade-up" style="text-align:center; color:#475569; font-style:italic;">The dashed red lines are the residual "skip" paths – the original input rides along, untouched, next to whatever the sublayer computes. Each "+" is where the two get added back together.</p>
+
+  <div class="comparison-grid fade-up">
+    <div class="comp-col"><h3><i class="fas fa-arrow-right"></i> Encoder layer</h3>
+      <ul>
+        <li><i class="fas fa-check"></i> Self-Attention</li>
+        <li><i class="fas fa-check"></i> Add & Norm</li>
+        <li><i class="fas fa-check"></i> Feed-Forward</li>
+        <li><i class="fas fa-check"></i> Add & Norm</li>
+      </ul>
+      <p style="font-size:0.85rem; color:#5f7d97; margin-top:0.6rem;">2 Add & Norm blocks per layer.</p>
+    </div>
+    <div class="comp-col"><h3><i class="fas fa-arrow-right"></i> Decoder layer</h3>
+      <ul>
+        <li><i class="fas fa-check"></i> Masked Self-Attention</li>
+        <li><i class="fas fa-check"></i> Add & Norm</li>
+        <li><i class="fas fa-check"></i> Cross-Attention (looks at encoder)</li>
+        <li><i class="fas fa-check"></i> Add & Norm</li>
+        <li><i class="fas fa-check"></i> Feed-Forward</li>
+        <li><i class="fas fa-check"></i> Add & Norm</li>
+      </ul>
+      <p style="font-size:0.85rem; color:#5f7d97; margin-top:0.6rem;">3 Add & Norm blocks per layer.</p>
+    </div>
+  </div>
+
+  <!-- 3. RESIDUAL CONNECTIONS -->
+  <div class="section-title fade-up"><i class="fas fa-route"></i> Residual Connections<span class="title-line"></span></div>
+  <p class="fade-up">A residual (or "skip") connection adds a layer's input straight back onto its output. Instead of forcing the layer to learn the whole answer <span class="mono">F(x)</span>, it only has to learn the <em>correction</em> <span class="mono">F(x)</span> on top of what it already had.</p>
+
+  <div class="formula-box fade-up">y = x + F(x) &nbsp;&nbsp;<span class="dim">// x = input, F(x) = what the sublayer computes</span></div>
+
+  <p class="fade-up">If the best move for a layer is to do nothing at all, it just pushes <span class="mono">F(x) → 0</span> and lets <span class="mono">x</span> pass through unchanged. Reaching "do nothing" becomes trivial – that's what makes very deep stacks trainable.</p>
+
+  <div class="widget fade-up">
+    <div class="widget-label"><i class="fas fa-calculator"></i> Try it: build a residual output</div>
+    <div class="vec-row">
+      <span class="tag">x =</span>
+      <input type="number" class="rx" value="1" step="0.1"><input type="number" class="rx" value="2" step="0.1"><input type="number" class="rx" value="3" step="0.1">
+      <span class="plus-sign">+</span>
+      <span class="tag">F(x) =</span>
+      <input type="number" class="rf" value="0.2" step="0.1"><input type="number" class="rf" value="0.4" step="0.1"><input type="number" class="rf" value="0.1" step="0.1">
+    </div>
+    <div class="result-row">
+      <span class="tag">y = x + F(x) =</span>
+      <span class="result-chip" id="resOut">[1.2, 2.4, 3.1]</span>
+    </div>
+  </div>
+
+  <div class="card-row fade-up">
+    <div class="mini-card"><i class="fas fa-bolt"></i><h4>Better gradient flow</h4><p>Gradients can skip several layers and reach earlier layers directly during backpropagation.</p></div>
+    <div class="mini-card"><i class="fas fa-sliders"></i><h4>Easier optimization</h4><p>Learning a small tweak to the input is easier than learning a whole new representation from scratch.</p></div>
+    <div class="mini-card"><i class="fas fa-shield-halved"></i><h4>No information lost</h4><p>The original input stays available at every depth of the network, all the way through.</p></div>
+  </div>
+
+  <div class="warn-callout fade-up">
+    <p style="margin-bottom:0.3rem;"><i class="fas fa-info-circle" style="color:#c99a3a;"></i> <strong>One thing residuals do NOT do:</strong></p>
+    <p style="margin-bottom:0;"><span class="mono">y = x + F(x)</span> is just addition – it adds <strong>zero new parameters</strong>. The benefit is purely about trainability, not extra capacity.</p>
+  </div>
+
+  <!-- 4. LAYER NORM -->
+  <div class="section-title fade-up"><i class="fas fa-scale-balanced"></i> Layer Normalization<span class="title-line"></span></div>
+  <p class="fade-up">While training, the size of activations can swing wildly from layer to layer. That instability slows learning down. Layer Normalization fixes this by rescaling <strong>every feature of one token</strong> – on its own, independent of every other token in the batch.</p>
+
+  <div class="formula-box fade-up">
+    μ = mean(x)  &nbsp;&nbsp;&nbsp; σ² = variance(x)<br>
+    x̂ = (x − μ) / √(σ² + ε)<br>
+    y = γ·x̂ + β &nbsp;&nbsp;<span class="dim">// γ, β learned; ε keeps things numerically safe</span>
+  </div>
+
+  <div class="widget fade-up">
+    <div class="widget-label"><i class="fas fa-calculator"></i> Try it: normalize a token vector</div>
+    <div class="vec-row">
+      <span class="tag">x =</span>
+      <input type="number" class="lx" value="2" step="0.5"><input type="number" class="lx" value="4" step="0.5"><input type="number" class="lx" value="6" step="0.5">
+    </div>
+    <div class="result-row" style="border-top:none; padding-top:0; flex-direction:column; align-items:flex-start; gap:0.4rem;">
+      <div><span class="tag">μ (mean) =</span> <span class="result-chip" id="lnMean">4.00</span></div>
+      <div><span class="tag">σ² (variance) =</span> <span class="result-chip" id="lnVar">2.67</span></div>
+      <div><span class="tag">x̂ (normalized) =</span> <span class="result-chip" id="lnNorm">[-1.22, 0.00, 1.22]</span></div>
+    </div>
+  </div>
+
+  <div class="comparison-grid fade-up">
+    <div class="comp-col"><h3><i class="fas fa-th"></i> Batch Normalization</h3>
+      <ul>
+        <li><i class="fas fa-left-right"></i> Normalizes across the <strong>batch</strong></li>
+        <li><i class="fas fa-exclamation-triangle"></i> Needs a large, stable batch size</li>
+        <li><i class="fas fa-times-circle"></i> Struggles with variable sequence lengths</li>
+      </ul>
+    </div>
+    <div class="comp-col"><h3><i class="fas fa-align-left"></i> Layer Normalization</h3>
+      <ul>
+        <li><i class="fas fa-up-down"></i> Normalizes across the <strong>features</strong> of one token</li>
+        <li><i class="fas fa-check-circle"></i> Works even with batch size 1</li>
+        <li><i class="fas fa-check-circle"></i> Handles variable-length sequences fine</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 5. FFN -->
+  <div class="section-title fade-up"><i class="fas fa-project-diagram"></i> Feed-Forward Networks (FFN)<span class="title-line"></span></div>
+  <p class="fade-up">After attention mixes information between tokens, each token passes through the same small network – applied to every position independently, with the exact same weights. Attention is <em>communication</em>; the FFN is <em>computation</em> on what came out of it.</p>
+
+  <div class="formula-box fade-up">FFN(x) = W₂ · σ(W₁x + b₁) + b₂ &nbsp;&nbsp;<span class="dim">// σ = activation (ReLU or GELU)</span></div>
+
+  <div class="widget fade-up">
+    <div class="widget-label"><i class="fas fa-arrows-left-right"></i> Try it: watch a token get resized</div>
+    <p class="widget-intro">Every token is just a list of numbers. Slide these and watch that list grow bigger inside the FFN, then shrink back to its original size.</p>
+    <div class="slider-row">
+      <label>Token size <span class="mono" style="font-weight:400;">(d<sub>model</sub>)</span></label>
+      <input type="range" id="dModel" min="128" max="1024" step="64" value="384">
+      <span class="slider-val" id="dModelVal">384</span>
+    </div>
+    <div class="slider-row">
+      <label>How much bigger inside</label>
+      <input type="range" id="dExpand" min="2" max="8" step="1" value="4">
+      <span class="slider-val" id="dExpandVal">4×</span>
+    </div>
+    <div class="dim-explorer-visual">
+      <div class="dim-block"><div class="box" id="boxIn" style="width:90px;">384</div><div class="lbl">Token in</div></div>
+      <span class="dim-arrow">→</span>
+      <div class="dim-block"><div class="box" id="boxFF" style="width:150px; background:#1a4a6e;">1536</div><div class="lbl">blown up (d<sub>ff</sub>)</div></div>
+      <span class="dim-arrow">→</span>
+      <div class="dim-block"><div class="box" id="boxOut" style="width:90px;">384</div><div class="lbl">Token out</div></div>
+    </div>
+    <p class="widget-story" id="dimStory">A token starts as <strong>384</strong> numbers, gets blown up to <strong>1536</strong> numbers inside the FFN, then gets squeezed back down to <strong>384</strong>.</p>
+    <div class="param-readout">That single FFN layer has to learn ≈ <span class="big" id="ffnParams">1.18M</span> weights.</div>
+  </div>
+
+  <p class="fade-up">Why expand at all? Going wide in the middle (narrow → wide → narrow, like an autoencoder) gives the model room for nonlinear feature mixing and complex pattern learning, then compresses back down. A 4× expansion has stayed remarkably consistent across almost every Transformer design.</p>
+
+  <div class="comparison-grid fade-up">
+    <div class="comp-col"><h3><i class="fas fa-chart-line"></i> ReLU</h3>
+      <p class="mono" style="margin-bottom:0.6rem;">ReLU(x) = max(0, x)</p>
+      <p style="font-size:0.9rem;">Simple and fast. Used in the original Transformer.</p>
+    </div>
+    <div class="comp-col"><h3><i class="fas fa-wave-square"></i> GELU</h3>
+      <p class="mono" style="margin-bottom:0.6rem;">GELU(x) = x · Φ(x)</p>
+      <p style="font-size:0.9rem;">Smoother curve, smoother gradients. Used by BERT, GPT, and most modern LLMs.</p>
+    </div>
+  </div>
+
+  <!-- 6. ADD & NORM -->
+  <div class="section-title fade-up"><i class="fas fa-plus-square"></i> The Add & Norm Block<span class="title-line"></span></div>
+  <p class="fade-up">Add & Norm is simply the residual connection and Layer Normalization used together. It is one of the most important design choices in the whole Transformer – and it appears <strong>twice</strong> per encoder layer: once around attention, once around the FFN.</p>
+
+  <div class="formula-box fade-up">Output = LayerNorm( x + F(x) )</div>
+
+  <div class="toggle-bar fade-up">
+    <button class="toggle-btn active" data-target="postln">Post-LN (original)</button>
+    <button class="toggle-btn" data-target="prln">Pre-LN (modern)</button>
+  </div>
+
+  <div class="toggle-panel active fade-up" id="postln">
+    <div class="formula-box" style="margin-bottom:0.8rem;">LayerNorm( x + F(x) )</div>
+    <p>The 2017 original. Normalization happens <em>after</em> the addition, on the combined result. It works, but training becomes harder to stabilize as networks get very deep.</p>
+  </div>
+  <div class="toggle-panel fade-up" id="prln">
+    <div class="formula-box" style="margin-bottom:0.8rem;">x + F( LayerNorm(x) )</div>
+    <p>Most modern LLMs use this order instead. LayerNorm is applied <em>before</em> the sublayer, and the raw residual stream stays unnormalized end-to-end – giving cleaner gradient flow and more stable training at very large depth.</p>
+  </div>
+
+  <div class="card-row fade-up">
+    <div class="mini-card"><i class="fas fa-gauge-high"></i><h4>Stable, fast training</h4><p>Reduced vanishing gradients and faster convergence.</p></div>
+    <div class="mini-card"><i class="fas fa-archive"></i><h4>Preserves information</h4><p>The original token identity is never fully overwritten by context.</p></div>
+    <div class="mini-card"><i class="fas fa-building"></i><h4>Enables real depth</h4><p>Makes 96+ layer Transformers actually trainable and better at generalizing.</p></div>
+  </div>
+
+  <!-- 7. MYTHS -->
+  <div class="section-title fade-up"><i class="fas fa-user-graduate"></i> Six Things Students Get Backwards<span class="title-line"></span></div>
+  <p class="fade-up">Click each claim to check it.</p>
+  <div class="fade-up" id="myths">
+    <div class="myth">
+      <div class="myth-q">LayerNorm normalizes across the batch, like BatchNorm. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> LayerNorm normalizes across the features of one token, independent of every other token or sequence. That's why it works fine with batch size 1 and variable-length sequences.</span></div></div>
+    </div>
+    <div class="myth">
+      <div class="myth-q">The FFN mixes information between tokens. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> The FFN is position-wise: the same weights are applied to each token's vector completely independently. All cross-token mixing happens in attention.</span></div></div>
+    </div>
+    <div class="myth">
+      <div class="myth-q">Residual connections add extra parameters. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> y = x + F(x) is just an addition – zero new parameters. The gain is purely trainability, not capacity.</span></div></div>
+    </div>
+    <div class="myth">
+      <div class="myth-q">Pre-LN and Post-LN are mathematically the same, just reordered. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> They give different training dynamics. Pre-LN keeps the residual stream unnormalized end-to-end (more stable at depth); Post-LN normalizes every block (the original design, harder to train very deep).</span></div></div>
+    </div>
+    <div class="myth">
+      <div class="myth-q">Without an activation function, a deeper FFN can still learn more. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> Two linear layers with no nonlinearity between them collapse into one linear layer. Depth adds zero expressive power without the activation.</span></div></div>
+    </div>
+    <div class="myth">
+      <div class="myth-q">Add & Norm only appears once per block. <i class="fas fa-chevron-down chev"></i></div>
+      <div class="myth-a"><div class="myth-a-inner"><i class="fas fa-times-circle"></i><span><strong>False.</strong> It appears exactly twice per encoder layer: once wrapping attention, once wrapping the FFN.</span></div></div>
+    </div>
+  </div>
+
+  <!-- 8. IN THE TRANSFORMER -->
+  <div class="section-title fade-up"><i class="fas fa-sitemap"></i> Residuals Written Out, Step by Step<span class="title-line"></span></div>
+  <div class="comparison-grid fade-up">
+    <div class="comp-col"><h3><i class="fas fa-arrow-right"></i> Encoder layer</h3>
+      <div class="formula-box" style="margin-bottom:0;">h' = x + SelfAttn(x)<br>out = h' + FFN(h')</div>
+    </div>
+    <div class="comp-col"><h3><i class="fas fa-arrow-right"></i> Decoder layer</h3>
+      <div class="formula-box" style="margin-bottom:0;">h' = x + MaskedSelfAttn(x)<br>h'' = h' + CrossAttn(h', enc)<br>out = h'' + FFN(h'')</div>
+    </div>
+  </div>
+  <p class="fade-up">Every residual connection is added element-wise, so the sublayer's output must match the input's dimension (d<sub>model</sub>). That's exactly why the FFN's second linear layer projects back from d<sub>ff</sub> down to d<sub>model</sub> – the shapes have to line up for the addition to work.</p>
+
+  <div class="warn-callout fade-up">
+    <p style="margin-bottom:0;"><i class="fas fa-calculator" style="color:#c99a3a;"></i> <strong>Rough parameter count:</strong> for a model with N layers, total parameters ≈ 12·N·d². GPT-3 (d = 12,288, N = 96) lands close to its real 175B parameters using this estimate.</p>
+  </div>
+
+  <!-- 9. TAKEAWAY -->
+  <div class="section-title fade-up"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+  <div class="callout fade-up" style="background:linear-gradient(145deg,#0b2a4a,#1a4a6e); color:#fff; border-left:none;">
+    <p style="color:#fff;">Four pieces, one job: keep a very deep network trainable while it still learns something rich. Together they turn a stack of 96 identical blocks into a network that actually converges.</p>
+    <div class="phil-grid">
+      <div class="phil-card"><i class="fas fa-comments"></i><h5>Attention</h5><p>communication – who talks to whom</p></div>
+      <div class="phil-card"><i class="fas fa-cogs"></i><h5>FFN</h5><p>computation – what to do with the message</p></div>
+      <div class="phil-card"><i class="fas fa-route"></i><h5>Residual</h5><p>memory – don't forget what you knew</p></div>
+      <div class="phil-card"><i class="fas fa-balance-scale"></i><h5>LayerNorm</h5><p>stability – keep signals in a healthy range</p></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<script>
+// fade-up + svg draw observer
+const observer = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('visible'); });
+}, {threshold:0.15, rootMargin:"0px 0px -40px 0px"});
+document.querySelectorAll('.fade-up, .draw-svg').forEach(el=>observer.observe(el));
+
+// ============ HEADER NAVIGATION ============
+const pages = [
+  {file:'Transformer_Architecture.html', name:'Lesson 01 - Transformer Architecture'},
+  {file:'Positional_Encoding.html', name:'Lesson 02 - Positional Encoding'},
+  {file:'Attention_Mechanisms_in_Transformers.html', name:'Lesson 03 - Attention Mechanisms'},
+  {file:'Residual_LayerNorm_FFN_AddNorm.html', name:'Lesson 04 - Residual Connections & LayerNorm'},
+  {file:'Chapter 08.html', name:'Chapter 08 - Distributed Representations'}
+];
+const currentFile = window.location.pathname.split('/').pop() || 'Residual_LayerNorm_FFN_AddNorm.html';
+let currentIndex = pages.findIndex(p => p.file === currentFile);
+if (currentIndex === -1) currentIndex = 3;
+
+
+
+// Degradation experiment chart (4 / 12 / 24 / 48 / 96 layers, no residuals)
+const degradeConfig = {
+  4:  { plateau:0.10, start:0.92, decay:6.5, wiggle:0.010, freq:6,  color:'#4fd18f', label:'4-layer plain network',  caption:'<strong>4 layers</strong>, no residuals: shallow enough to train fine even without any tricks.' },
+  12: { plateau:0.16, start:0.92, decay:5.2, wiggle:0.014, freq:8,  color:'#7fd1c9', label:'12-layer plain network', caption:'<strong>12 layers</strong>, no residuals: still trains, but gradients already take a longer path back.' },
+  24: { plateau:0.26, start:0.92, decay:3.4, wiggle:0.022, freq:10, color:'#f2c14e', label:'24-layer plain network', caption:'<strong>24 layers</strong>, no residuals: the degradation problem begins – training error stops improving.' },
+  48: { plateau:0.42, start:0.90, decay:1.8, wiggle:0.032, freq:13, color:'#f2914e', label:'48-layer plain network', caption:'<strong>48 layers</strong>, no residuals: roughly the depth of BERT-large. Training already struggles to converge.' },
+  96: { plateau:0.56, start:0.88, decay:0.9, wiggle:0.040, freq:16, color:'#ff5d8f', label:'96-layer plain network (no residuals)', caption:'<strong>96 layers</strong>, no residuals: this is roughly GPT-3 depth. A plain network this deep would not train at all with standard methods.' }
+};
+
+function curvePoints(cfg, n=48){
+  const pts = [];
+  for(let i=0;i<n;i++){
+    const t = i/(n-1);
+    let val = cfg.plateau + (cfg.start-cfg.plateau)*Math.exp(-t*cfg.decay);
+    val += Math.sin(t*cfg.freq + 1.3)*cfg.wiggle*Math.min(1, t*3);
+    val += Math.sin(t*cfg.freq*2.3 + 0.4)*cfg.wiggle*0.4*Math.min(1, t*3);
+    pts.push(Math.max(0.02, val));
+  }
+  return pts;
+}
+
+function pointsToPath(vals){
+  const padL=40, padR=580, padT=20, padB=185;
+  const n = vals.length;
+  const pts = vals.map((v,i)=>({
+    x: padL + (padR-padL)*(i/(n-1)),
+    y: padT + (padB-padT)*(1-v)
+  }));
+  let d = `M ${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+  for(let i=1;i<pts.length-1;i++){
+    const xc = (pts[i].x+pts[i+1].x)/2;
+    const yc = (pts[i].y+pts[i+1].y)/2;
+    d += ` Q ${pts[i].x.toFixed(1)},${pts[i].y.toFixed(1)} ${xc.toFixed(1)},${yc.toFixed(1)}`;
+  }
+  const last = pts[pts.length-1];
+  d += ` L ${last.x.toFixed(1)},${last.y.toFixed(1)}`;
+  return {d, firstY: pts[0].y};
+}
+
+function renderDegrade(layers){
+  const cfg = degradeConfig[layers];
+  const vals = curvePoints(cfg);
+  const {d, firstY} = pointsToPath(vals);
+  const line = document.getElementById('degradeLine');
+  const glow = document.getElementById('degradeGlow');
+  const label = document.getElementById('degradeLabel');
+  line.setAttribute('d', d);
+  line.setAttribute('stroke', cfg.color);
+  glow.setAttribute('d', d);
+  glow.setAttribute('stroke', cfg.color);
+  label.textContent = cfg.label;
+  label.setAttribute('fill', cfg.color);
+  label.setAttribute('y', Math.max(35, firstY - 8));
+  document.getElementById('degradeCaption').innerHTML = cfg.caption;
+}
+
+document.querySelectorAll('.exp-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.exp-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderDegrade(btn.dataset.layers);
+  });
+});
+renderDegrade(96);
+
+// Residual calculator
+function updateResidual(){
+  const xs = Array.from(document.querySelectorAll('.rx')).map(i=>parseFloat(i.value)||0);
+  const fs = Array.from(document.querySelectorAll('.rf')).map(i=>parseFloat(i.value)||0);
+  const ys = xs.map((x,i)=> (x + fs[i]).toFixed(2));
+  document.getElementById('resOut').textContent = '[' + ys.join(', ') + ']';
+}
+document.querySelectorAll('.rx, .rf').forEach(i=>i.addEventListener('input', updateResidual));
+updateResidual();
+
+// LayerNorm calculator
+function updateLN(){
+  const xs = Array.from(document.querySelectorAll('.lx')).map(i=>parseFloat(i.value)||0);
+  const n = xs.length;
+  const mean = xs.reduce((a,b)=>a+b,0)/n;
+  const variance = xs.reduce((a,b)=>a+Math.pow(b-mean,2),0)/n;
+  const eps = 1e-5;
+  const norm = xs.map(x => ((x-mean)/Math.sqrt(variance+eps)).toFixed(2));
+  document.getElementById('lnMean').textContent = mean.toFixed(2);
+  document.getElementById('lnVar').textContent = variance.toFixed(2);
+  document.getElementById('lnNorm').textContent = '[' + norm.join(', ') + ']';
+}
+document.querySelectorAll('.lx').forEach(i=>i.addEventListener('input', updateLN));
+updateLN();
+
+// Dimension explorer
+function updateDims(){
+  const dModel = parseInt(document.getElementById('dModel').value);
+  const factor = parseInt(document.getElementById('dExpand').value);
+  const dff = dModel * factor;
+  document.getElementById('dModelVal').textContent = dModel;
+  document.getElementById('dExpandVal').textContent = factor + '×';
+  document.getElementById('boxIn').textContent = dModel;
+  document.getElementById('boxOut').textContent = dModel;
+  document.getElementById('boxFF').textContent = dff;
+
+  const inW = Math.max(60, Math.min(120, dModel/8));
+  const ffW = Math.max(90, Math.min(220, dff/8));
+  document.getElementById('boxIn').style.width = inW + 'px';
+  document.getElementById('boxOut').style.width = inW + 'px';
+  document.getElementById('boxFF').style.width = ffW + 'px';
+
+  const params = 2 * dModel * dff;
+  const paramsM = (params/1e6).toFixed(2);
+  document.getElementById('ffnParams').textContent = paramsM + 'M';
+
+  document.getElementById('dimStory').innerHTML =
+    `A token starts as <strong>${dModel}</strong> numbers, gets blown up to <strong>${dff}</strong> numbers inside the FFN, then gets squeezed back down to <strong>${dModel}</strong>.`;
+}
+document.getElementById('dModel').addEventListener('input', updateDims);
+document.getElementById('dExpand').addEventListener('input', updateDims);
+updateDims();
+
+// Pre-LN / Post-LN toggle
+document.querySelectorAll('.toggle-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.toggle-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.toggle-panel').forEach(p=>p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.target).classList.add('active');
+  });
+});
+
+// Myths accordion
+document.querySelectorAll('.myth-q').forEach(q=>{
+  q.addEventListener('click', ()=>{
+    q.parentElement.classList.toggle('open');
+  });
+});
+</script>
+</body>
+</html>
