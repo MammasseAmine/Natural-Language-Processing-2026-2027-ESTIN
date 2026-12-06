@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 10 – Text Embeddings & Vector Databases</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+        font-family: 'Inter', sans-serif;
+        background: #f4f7fc;
+        color: #1e293b;
+        min-height: 100vh;
+        line-height: 1.6;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .presentation-card { width: 100%; background: #ffffff; box-shadow: 0 4px 24px rgba(0,20,40,0.06); overflow: hidden; }
+
+    /* ---------- HEADER ---------- */
+    .hero { background: linear-gradient(145deg, #0b2a4a 0%, #1a4a6e 100%); padding: 2rem 3rem; color: #fff; text-align: center; position: relative; overflow: hidden; }
+    .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .hero .chapter-badge { display: inline-block; background: rgba(255,255,255,0.15); backdrop-filter: blur(4px); padding: 0.3rem 1.5rem; border-radius: 100px; font-size: 0.95rem; font-weight: 500; letter-spacing: 0.5px; border: 1px solid rgba(255,255,255,0.15); margin-top: 0.5rem; }
+    .hero .subtitle { margin-top: 0.9rem; color: #cfe0f0; font-size: 0.95rem; max-width: 640px; margin-left:auto; margin-right:auto; }
+    .lesson-nav { position: absolute; top: 50%; z-index: 2; display: flex; width: 52px; height: 52px; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; color: #fff; background: rgba(255,255,255,.08); font-size: 1.35rem; text-decoration: none; transform: translateY(-50%); transition: background .2s ease, border-color .2s ease, transform .2s ease; }
+    .lesson-nav.previous { left: .4rem; }
+    .lesson-nav.next { right: .4rem; }
+    .lesson-nav:hover, .lesson-nav:focus-visible { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.18); transform: translateY(-50%) scale(1.05); }
+    .lesson-nav:focus-visible { outline: 3px solid #8dc7ed; outline-offset: 3px; }
+
+    /* ---------- CONTENT ---------- */
+    .content { padding: 2.5rem 3rem 3rem; width: 100%; }
+    .section-title { font-size: 1.35rem; font-weight: 700; margin-bottom: 1.2rem; display: flex; align-items: center; gap: 0.75rem; color: #0b2a4a; }
+    .section-title i { color: #1a4a6e; font-size: 1.4rem; width: 2rem; text-align: center; }
+    .title-line { flex: 1; height: 2px; background: linear-gradient(90deg, #dce5ef, transparent); margin-left: 0.5rem; }
+    .lede { color:#475569; margin-bottom: 1.3rem; }
+    section.block { margin-top: 2.6rem; }
+
+    /* ---------- FADE-IN ---------- */
+    .fade-up { opacity: 0; transform: translateY(20px); transition: opacity .7s ease, transform .7s ease; }
+    .fade-up.visible { opacity: 1; transform: translateY(0); }
+    .draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline { stroke-dasharray: 1000; stroke-dashoffset: 1000; transition: stroke-dashoffset 1.5s ease-in-out; }
+    .draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect, .draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset: 0; }
+
+    /* ---------- GRIDS / CARDS ---------- */
+    .comparison-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 1.5rem 0 2rem; }
+    .comp-col { flex: 1; min-width: 240px; background: #f8faff; border-radius: 1rem; padding: 1.4rem; border: 1px solid #e9edf2; }
+    .comp-col h3 { font-weight: 700; color: #0b2a4a; margin-bottom: 0.7rem; display: flex; align-items: center; gap: 0.4rem; font-size:1rem; }
+    .comp-col ul { list-style: none; padding: 0; }
+    .comp-col li { padding: 0.4rem 0; border-bottom: 1px solid #eceff5; display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.9rem; }
+    .comp-col li:last-child{border-bottom:none;}
+    .comp-col li i { color: #1a4a6e; width: 1.1rem; text-align: center; }
+    .comp-col p.small { font-size:.85rem; color:#5f7d97; margin-top:.3rem;}
+
+    .card3 { flex: 1; min-width: 200px; background: #f0f6fe; border-radius: 1rem; padding: 1.2rem; }
+    .card3 i { color: #1a4a6e; font-size: 1.4rem; }
+    .card3 h4 { margin: 0.5rem 0 0.3rem; color:#0b2a4a; }
+    .card3 p { font-size: 0.88rem; color:#475569; }
+    .row-wrap { display:flex; flex-wrap:wrap; gap:1.2rem; margin-bottom:1.5rem;}
+
+    .db-card { flex:1; min-width:220px; background:#fff; border:1px solid #e9edf2; border-radius:1rem; padding:1.2rem; transition: transform .2s, box-shadow .2s; }
+    .db-card:hover{ transform: translateY(-4px); box-shadow: 0 10px 24px rgba(11,42,74,0.09); }
+    .db-card h4{ color:#0b2a4a; display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem;}
+    .db-card .tag{ display:inline-block; font-size:.7rem; font-weight:700; letter-spacing:.03em; color:#1a4a6e; background:#e6f0fa; padding:.15rem .6rem; border-radius:100px; margin-bottom:.5rem;}
+    .db-card ul{ list-style:none; font-size:.85rem; color:#475569;}
+    .db-card li{ padding:.15rem 0; }
+    .db-card li i{ color:#0b8f5e; width:1.1rem; }
+
+    /* ---------- TABS ---------- */
+    .tabs-nav { display:flex; gap:.5rem; flex-wrap:wrap; margin-bottom:1.2rem; }
+    .tab-btn { padding:.5rem 1.1rem; border-radius:100px; border:1px solid #dce5ef; background:#fff; cursor:pointer; font-weight:600; font-size:.83rem; color:#0b2a4a; transition:.2s; font-family:inherit;}
+    .tab-btn:hover{ border-color:#1a4a6e; }
+    .tab-btn.active { background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+    .tab-panel { display:none; animation: fadein .4s ease; }
+    .tab-panel.active { display:block; }
+    @keyframes fadein { from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:translateY(0);} }
+    .panel-box { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.5rem; }
+
+    /* ---------- ACCORDION ---------- */
+    .accordion-item { border:1px solid #e9edf2; border-radius:.85rem; margin-bottom:.7rem; overflow:hidden; background:#fff; }
+    .accordion-header { padding:.95rem 1.2rem; background:#f8faff; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#0b2a4a; font-size:.95rem; gap:1rem; }
+    .accordion-header .num{ color:#d97706; font-weight:800; margin-right:.4rem;}
+    .accordion-header i.chev { transition: transform .3s; color:#1a4a6e; flex-shrink:0; }
+    .accordion-item.open .chev { transform: rotate(180deg); }
+    .accordion-body { max-height:0; overflow:hidden; transition: max-height .4s ease; padding:0 1.2rem; font-size:.88rem; color:#475569; }
+    .accordion-item.open .accordion-body { max-height:400px; padding:1rem 1.2rem 1.2rem; }
+
+    /* ---------- REVEAL / MISTAKE CARDS ---------- */
+    .reveal-card { border:1px solid #f0e0c0; border-radius:.85rem; margin-bottom:.7rem; background:#fef9f0; cursor:pointer; overflow:hidden; }
+    .reveal-front { padding:1rem 1.2rem; font-weight:700; color:#8a4b06; display:flex; justify-content:space-between; align-items:center; font-size:.92rem;}
+    .reveal-front i.tap { color:#c47a1e; font-size:.8rem; font-weight:400; }
+    .reveal-back { max-height:0; overflow:hidden; transition: max-height .35s ease; background:#fffaf2; font-size:.87rem; color:#5c4322;}
+    .reveal-card.open .reveal-back { max-height:220px; padding:0 1.2rem 1.1rem; }
+
+    /* ---------- STEPPER ---------- */
+    .stepper-track { display:flex; overflow-x:auto; gap:.4rem; margin-bottom:1.3rem; padding-bottom:.3rem;}
+    .step-pill { flex-shrink:0; padding:.4rem .9rem; border-radius:100px; background:#eef2f8; color:#64748b; font-size:.78rem; font-weight:600; cursor:pointer; border:1px solid transparent; white-space:nowrap;}
+    .step-pill.active{ background:#0b2a4a; color:#fff; }
+    .step-display { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.5rem; display:flex; gap:1.2rem; align-items:flex-start; min-height:110px; }
+    .step-display .num-badge{ width:2.6rem; height:2.6rem; border-radius:50%; background:#0b2a4a; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; flex-shrink:0;}
+    .step-display h4{ color:#0b2a4a; margin-bottom:.3rem;}
+    .step-display p{ font-size:.9rem; color:#475569; }
+
+    /* ---------- SLIDER DEMO ---------- */
+    .slider-box { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.6rem; }
+    .slider-row { margin-bottom:1.3rem; }
+    .slider-row label { display:flex; justify-content:space-between; font-size:.85rem; font-weight:600; color:#334155; margin-bottom:.4rem; }
+    .slider-row label .val { color:#d97706; font-family:'JetBrains Mono', monospace; }
+    input[type=range] { width:100%; accent-color:#d97706; cursor:pointer; }
+    .stat-boxes { display:flex; flex-wrap:wrap; gap:.8rem; margin-top:1rem; }
+    .stat-box { flex:1; min-width:150px; background:#0b2a4a; color:#fff; border-radius:.7rem; padding:.9rem 1.1rem; }
+    .stat-box .lbl { font-size:.68rem; letter-spacing:.05em; color:#9db8d1; text-transform:uppercase; margin-bottom:.25rem; }
+    .stat-box .num { font-size:1.25rem; font-weight:700; font-family:'JetBrains Mono', monospace; }
+    .stat-box.warn{ background:#8a3b0e; }
+
+    /* ---------- FAMILY / FILTER DEMO EXTRAS ---------- */
+    .tag-pill { display:inline-block; font-family:'JetBrains Mono', monospace; font-size:.68rem; letter-spacing:.05em; text-transform:uppercase; padding:.28rem .75rem; border-radius:100px; background:#eef2f7; color:#1a4a6e; font-weight:700; }
+    .tag-pill.amber{ background:#fdf3e2; color:#95610f; }
+    .tag-pill.blue{ background:#e6f0fa; color:#1a4a6e; }
+    .tag-pill.rose{ background:#fbecef; color:#8e2f42; }
+    .prosconsgrid{ display:flex; gap:1rem; flex-wrap:wrap; margin-top:1rem; }
+    .proscons{ flex:1; min-width:220px; border-radius:.8rem; padding:1rem 1.1rem; font-size:.85rem; }
+    .proscons.good{ background:#e6f7ef; color:#0b5f47; }
+    .proscons.bad{ background:#fbecef; color:#8e2f42; }
+    .proscons b{ display:block; margin-bottom:.4rem; }
+    .stat-row{ display:flex; flex-wrap:wrap; gap:.8rem; margin-top:1rem; }
+    .stat-chip{ background:#fff; border:1px solid #e9edf2; border-radius:.7rem; padding:.7rem 1rem; flex:1; min-width:130px; }
+    .stat-chip span{ display:block; font-size:.66rem; text-transform:uppercase; letter-spacing:.05em; color:#64748b; margin-bottom:.25rem; }
+    .stat-chip b{ font-family:'JetBrains Mono', monospace; font-size:1rem; color:#0b2a4a; }
+    .play-btn{ font-family:inherit; padding:.55rem 1.2rem; border-radius:100px; border:1px solid #d97706; background:#d97706; color:#fff; cursor:pointer; font-weight:700; font-size:.83rem; transition:.2s; }
+    .play-btn:hover{ filter:brightness(1.07); }
+    .filter-row{ display:flex; gap:.8rem; align-items:center; border:1px solid #e9edf2; background:#fff; border-radius:.7rem; padding:.6rem .9rem; margin-bottom:.5rem; transition:opacity .25s, background .25s, border-color .25s; }
+    .filter-row .score{ font-family:'JetBrains Mono', monospace; font-size:.75rem; color:#d97706; width:38px; flex-shrink:0; }
+    .filter-row .txt{ flex:1; font-size:.86rem; color:#1e293b; }
+    .filter-row .yr{ font-family:'JetBrains Mono', monospace; font-size:.72rem; color:#94a3b8; }
+    .filter-row .fstate{ font-size:.66rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:.2rem .6rem; border-radius:100px; background:#eef2f7; color:#64748b; }
+    .filter-row.returned{ background:#e6f7ef; border-color:#a9e0cd; }
+    .filter-row.returned .fstate{ background:#0b8f5e; color:#fff; }
+    .filter-row.dropped{ background:#fbecef; border-color:#f0bcc6; }
+    .filter-row.dropped .fstate{ background:#c8465e; color:#fff; }
+    .filter-row.excluded{ opacity:.35; }
+    .filter-row.faded{ opacity:.5; }
+
+    /* ---------- SEMANTIC DEMO ---------- */
+    .semantic-box { background:#fff; border:1px solid #e9edf2; border-radius:1rem; padding:1.6rem; }
+    .qd-grid { display:flex; flex-wrap:wrap; gap:1rem; margin: 1rem 0 1.3rem; }
+    .qd-card { flex:1; min-width:220px; border-radius:.8rem; padding:1rem 1.2rem; }
+    .qd-card.q { background:#e8eefc; }
+    .qd-card.d { background:#e6f7ef; }
+    .qd-card .lbl { font-size:.68rem; letter-spacing:.08em; font-weight:700; text-transform:uppercase; color:#64748b; margin-bottom:.3rem;}
+    .bar-row { margin-bottom:1rem; }
+    .bar-row .top { display:flex; justify-content:space-between; font-size:.85rem; font-weight:600; color:#334155; margin-bottom:.3rem; }
+    .bar-track { height:10px; background:#eef2f8; border-radius:10px; overflow:hidden;}
+    .bar-fill { height:100%; border-radius:10px; width:0%; transition: width .8s cubic-bezier(.2,.9,.3,1); }
+    .bar-fill.overlap { background:#94a3b8; }
+    .bar-fill.meaning { background:#0b8f5e; }
+    .bar-caption{ font-size:.78rem; color:#5f7d97; margin-top:.3rem;}
+
+    /* ---------- MISC ---------- */
+    table.data-table { width:100%; border-collapse:collapse; font-size:.85rem; margin: 1rem 0 1.5rem; }
+    table.data-table th { background:#0b2a4a; color:#fff; text-align:left; padding:.6rem .8rem; font-weight:600; }
+    table.data-table td { padding:.6rem .8rem; border-bottom:1px solid #eceff5; color:#334155; vertical-align:top; }
+    table.data-table tr:nth-child(even) td { background:#f8faff; }
+    .pill { display:inline-block; background:#e6f0fa; color:#0b2a4a; font-size:.72rem; font-weight:700; padding:.1rem .55rem; border-radius:100px; }
+    .record-row { display:flex; gap:1rem; background:#fff; border:1px solid #e9edf2; border-radius:.8rem; padding:.9rem 1.1rem; margin-bottom:.6rem; cursor:pointer; align-items:baseline; transition: box-shadow .2s;}
+    .record-row:hover{ box-shadow: 0 4px 14px rgba(11,42,74,.08); }
+    .record-row .key { width:110px; flex-shrink:0; font-size:.72rem; font-weight:700; color:#d97706; letter-spacing:.04em; }
+    .record-row .value { font-family:'JetBrains Mono', monospace; font-size:.82rem; color:#334155; }
+    .record-note { max-height:0; overflow:hidden; transition:max-height .35s ease; font-size:.83rem; color:#475569; background:#e6f0fa; border-radius:.7rem; margin:-.3rem 0 .6rem; }
+    .record-note.open{ max-height:200px; padding:.9rem 1.1rem; }
+
+    .timeline { display:flex; overflow-x:auto; gap:0; margin: 1.5rem 0; padding-bottom:.5rem; }
+    .tl-item { flex-shrink:0; width:220px; padding:0 1rem; position:relative; }
+    .tl-item::before{ content:''; position:absolute; top:10px; left:0; right:0; height:2px; background:#dce5ef; }
+    .tl-item:first-child::before{ left:50%; }
+    .tl-item:last-child::before{ right:50%; }
+    .tl-dot { width:18px; height:18px; border-radius:50%; background:#1a4a6e; border:3px solid #fff; box-shadow:0 0 0 2px #1a4a6e; margin: 0 auto 1rem; position:relative; z-index:1; }
+    .tl-year { text-align:center; font-weight:800; color:#d97706; font-size:.85rem; margin-bottom:.2rem;}
+    .tl-title { text-align:center; font-weight:700; color:#0b2a4a; font-size:.88rem; margin-bottom:.3rem;}
+    .tl-desc { text-align:center; font-size:.78rem; color:#5f7d97; }
+
+    .key-box { background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e; }
+    .key-box p{ font-weight:500; font-size:1.02rem; }
+
+    .callout { border-left:4px solid #d97706; background:#fef7ec; padding:1rem 1.2rem; border-radius:.6rem; font-size:.88rem; color:#6b4a10; margin: 1rem 0; }
+    .callout.blue{ border-color:#1a4a6e; background:#eef4fb; color:#22405c; }
+    .callout strong{ color:inherit; }
+
+    ::-webkit-scrollbar { height:6px; }
+    ::-webkit-scrollbar-thumb { background:#c7d4e3; border-radius:10px; }
+
+    @media (max-width: 768px) {
+        .hero { padding: 1.8rem 1.5rem; }
+        .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+        .content { padding: 1.8rem 1.2rem; }
+        .step-display{ flex-direction:column; }
+    }
+</style>
+</head>
+<body>
+<div class="presentation-card">
+
+    <header class="hero">
+        <a class="lesson-nav previous" href="Core_Architecture_of_RAG.html" aria-label="Previous lesson" title="Previous lesson">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </a>
+        <a class="lesson-nav next" href="Data%20Ingestion%20%C2%B7%20Chunking%20%C2%B7%20Querying.html" aria-label="Next lesson" title="Next lesson">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </a>
+        <h1>Text Embeddings & Vector Databases</h1>
+        <div class="chapter-badge">Search by meaning, not by matching words</div>
+    </header>
+
+    <div class="content">
+
+        <!-- 0. What is an embedding -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-shapes"></i> The Core Idea<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p class="lede">An <strong>embedding</strong> is a list of numbers that stands for a piece of text – a word, a sentence, a whole paragraph. Texts with similar meaning get lists of numbers that sit close together. Texts with different meaning sit far apart. That "list of numbers" is a point in space, usually a space with hundreds or thousands of dimensions. A <strong>vector database</strong> is the tool built to store millions of these points and instantly find the closest ones.</p>
+        </div>
+        </section>
+
+        <!-- 1. Why vector search works – interactive demo -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-magnifying-glass"></i> Why Vector Search Works<span class="title-line"></span></div>
+        <p class="lede fade-up">Old-school search (like BM25) counts shared words. It works well until the query and the answer say the same thing differently. Try the three pairs below and watch the two scores disagree.</p>
+
+        <div class="semantic-box fade-up">
+            <div class="tabs-nav" id="semTabs">
+                <button class="tab-btn active" data-sem="0">Different words, same meaning</button>
+                <button class="tab-btn" data-sem="1">Paraphrase</button>
+                <button class="tab-btn" data-sem="2">Same words, different meaning</button>
+            </div>
+            <div class="qd-grid">
+                <div class="qd-card q"><div class="lbl">Query</div><div id="semQ" class="mono" style="font-weight:600;">What causes climate change?</div></div>
+                <div class="qd-card d"><div class="lbl">Document</div><div id="semD" class="mono" style="font-weight:600;">Greenhouse gases contribute to global warming.</div></div>
+            </div>
+            <div class="bar-row">
+                <div class="top"><span>Word overlap (what keyword search sees)</span><span id="semOverlapVal">0.05</span></div>
+                <div class="bar-track"><div class="bar-fill overlap" id="semOverlapBar"></div></div>
+                <div class="bar-caption" id="semOverlapCap">Almost no shared words between the two sentences.</div>
+            </div>
+            <div class="bar-row">
+                <div class="top"><span>Meaning similarity (what an embedding sees)</span><span id="semMeanVal">0.81</span></div>
+                <div class="bar-track"><div class="bar-fill meaning" id="semMeanBar"></div></div>
+                <div class="bar-caption" id="semMeanCap">Greenhouse gases and global warming sit close together in meaning-space.</div>
+            </div>
+            <div class="callout" id="semCallout"><strong>Same failure, everyday case.</strong> Real questions rarely use the exact words of the answer. This is why embeddings, not keyword counts, power modern search.</div>
+        </div>
+        </section>
+
+        <!-- 2. Popular embedding models -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-cubes"></i> Popular Embedding Models<span class="title-line"></span></div>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-brain"></i> OpenAI Embeddings</h3>
+                <ul>
+                    <li><i class="fas fa-tag"></i> text-embedding-3-small / large</li>
+                    <li><i class="fas fa-check"></i> High retrieval quality</li>
+                    <li><i class="fas fa-check"></i> Strong semantic understanding</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-link"></i> Sentence-BERT (SBERT)</h3>
+                <ul>
+                    <li><i class="fas fa-info"></i> A version of BERT built for comparing sentences</li>
+                    <li><i class="fas fa-bolt"></i> Fast retrieval, high accuracy</li>
+                    <li><i class="fas fa-tag"></i> all-MiniLM-L6-v2, all-mpnet-base-v2</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-e"></i> E5 Embeddings</h3>
+                <ul>
+                    <li><i class="fas fa-tag"></i> E5-small, E5-base, E5-large</li>
+                    <li><i class="fas fa-crosshairs"></i> Built specifically for retrieval</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-layer-group"></i> BGE Embeddings</h3>
+                <ul>
+                    <li><i class="fas fa-university"></i> Made by the Beijing Academy of AI</li>
+                    <li><i class="fas fa-tag"></i> BGE-small, base, large</li>
+                    <li><i class="fas fa-trophy"></i> Strong on retrieval benchmarks</li>
+                </ul>
+            </div>
+        </div>
+        </section>
+
+        <!-- 3. Choosing a model - accordion -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-list-check"></i> Choosing a Model Before You Embed Ten Million Chunks<span class="title-line"></span></div>
+        <p class="lede fade-up">Re-embedding an entire corpus is slow and costly, so this choice is sticky. Here are the six things that matter, roughly in order. Tap each one.</p>
+        <div class="fade-up" id="pickAccordion">
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">01</span>Retrieval quality on your own domain</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>Public leaderboards (like MTEB) rank models on generic benchmarks. A model that wins on Wikipedia can lose on Algerian legal texts or medical notes. Build a small test set – 20 to 50 real questions with known correct passages – and measure it yourself. Half a day of work that decides everything else.</p></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">02</span>Language coverage</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>An English-only model gives useless vectors for French or Arabic queries – not an error, just quiet nonsense. If your users or documents are multilingual, you need a multilingual model, and you should test cross-language retrieval directly (French question, English document).</p></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">03</span>Maximum sequence length</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>Every model has a token limit – often 512, sometimes 8,192. Text past that limit is <strong>silently cut off</strong>, with no warning. If your chunks are 800 tokens and the limit is 512, the last third of every chunk is invisible to search. Match chunk size to this number.</p></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">04</span>Symmetric or asymmetric</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>Symmetric models compare like with like (sentence vs sentence). Asymmetric models are trained for short query vs long passage – the normal RAG situation. Skip an asymmetric model's required prefixes and you throw away much of its accuracy.</p></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">05</span>Dimension and cost</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>Dimension count drives storage, memory, and speed for the life of the system. Prefer the smallest dimension that still passes your own evaluation from step 01.</p></div>
+            </div>
+            <div class="accordion-item">
+                <div class="accordion-header"><span><span class="num">06</span>Licence and hosting</span><i class="fas fa-chevron-down chev"></i></div>
+                <div class="accordion-body"><p>Can you run it on your own machines? Apache-2.0 or MIT means yes. A commercial API means every chunk and every query leaves your network – often unacceptable for student records, medical files, or contracts.</p></div>
+            </div>
+        </div>
+
+        <table class="data-table fade-up">
+            <tr><th>Model</th><th>Dim</th><th>Max tokens</th><th>Languages</th><th>Notes</th></tr>
+            <tr><td>all-MiniLM-L6-v2</td><td>384</td><td>256</td><td>English</td><td>Tiny, very fast, runs on a laptop CPU. The standard teaching baseline.</td></tr>
+            <tr><td>all-mpnet-base-v2</td><td>768</td><td>384</td><td>English</td><td>The long-standing quality / speed compromise for English.</td></tr>
+            <tr><td>multilingual-e5-large</td><td>1024</td><td>512</td><td>100+</td><td>Needs query: / passage: prefixes. Strong on French and Arabic.</td></tr>
+            <tr><td>BGE-M3</td><td>1024</td><td>8192</td><td>100+</td><td>Produces dense, sparse, and multi-vector outputs at once. Handles long passages.</td></tr>
+            <tr><td>text-embedding-3-small / large</td><td>1536 / 3072</td><td>8191</td><td>Many</td><td>Commercial API. Can be truncated (Matryoshka). No local hosting; data leaves your network.</td></tr>
+        </table>
+        </section>
+
+        <!-- 5. What is a vector database -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-database"></i> What Is a Vector Database?<span class="title-line"></span></div>
+        <p class="lede fade-up">A vector database stores, indexes, and searches embeddings efficiently. A normal database is built around exact lookup – rows, columns, tables. A vector database is built around <strong>nearest-neighbour</strong> lookup: given a point, find the closest other points.</p>
+        <table class="data-table fade-up">
+            <tr><th>ID</th><th>Text</th><th>Embedding</th></tr>
+            <tr><td>1</td><td>AI is transforming healthcare</td><td>[0.1, 0.5, …]</td></tr>
+            <tr><td>2</td><td>Climate change affects weather</td><td>[0.7, -0.2, …]</td></tr>
+        </table>
+        </section>
+
+        <!-- 6. What a record stores - click cards -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-box-open"></i> What a Record Actually Stores<span class="title-line"></span></div>
+        <p class="lede fade-up">Every stored item is small and always has the same four parts. Tap each one.</p>
+        <div class="fade-up" id="recordDemo">
+            <div class="record-row" data-note="A unique key so you can update or delete this exact chunk later – usually document id + chunk number.">
+                <div class="key">ID</div><div class="value">doc_412#chunk_7</div>
+            </div>
+            <div class="record-note"></div>
+            <div class="record-row" data-note="The list of numbers produced by the embedding model. This is what nearest-neighbour search actually compares.">
+                <div class="key">VECTOR</div><div class="value">[0.021, -0.114, 0.087, …] · 768 values</div>
+            </div>
+            <div class="record-note"></div>
+            <div class="record-row" data-note="An embedding cannot be turned back into text, so the original passage must be stored alongside it – otherwise you'd find the right vector and have nothing to give the model.">
+                <div class="key">TEXT (payload)</div><div class="value">"Students may request a deferral of the exam within 15 days…"</div>
+            </div>
+            <div class="record-note"></div>
+            <div class="record-row" data-note="Structured fields for filtering and citation: restrict to one faculty, one language, or only documents a user is allowed to read. Design these fields before you load data – adding one later means rewriting every record.">
+                <div class="key">METADATA</div><div class="value">{source: "reglement_2026.pdf", page: 12, lang: "fr"}</div>
+            </div>
+            <div class="record-note"></div>
+        </div>
+        <div class="callout blue fade-up" style="margin-top:1rem;">
+            <strong>Why the original text is stored next to the vector.</strong> An embedding cannot be reversed back into text. So the record must carry the passage itself – otherwise you would find the right vector and have nothing to send to the generator. In vector-database vocabulary this stored content is called the <strong>payload</strong> (Qdrant), <strong>metadata</strong> (Chroma, Pinecone), or <strong>properties</strong> (Weaviate) – same idea, different name.
+        </div>
+        <div class="comparison-grid fade-up" style="margin-top:.5rem;">
+            <div class="comp-col">
+                <h3><i class="fas fa-check-circle"></i> Operations you get</h3>
+                <ul>
+                    <li><i class="fas fa-plus"></i> upsert – insert or replace by id</li>
+                    <li><i class="fas fa-trash"></i> delete</li>
+                    <li><i class="fas fa-search"></i> search – k nearest to a query vector</li>
+                    <li><i class="fas fa-filter"></i> filtered search – nearest, restricted by metadata</li>
+                    <li><i class="fas fa-hashtag"></i> fetch by id</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-times-circle"></i> Operations you don't get</h3>
+                <ul>
+                    <li><i class="fas fa-ban"></i> No joins</li>
+                    <li><i class="fas fa-ban"></i> No transactions across collections</li>
+                    <li><i class="fas fa-ban"></i> No rich SQL</li>
+                    <li><i class="fas fa-info"></i> It's a specialised index, not a replacement for Postgres – it usually sits beside it.</li>
+                </ul>
+            </div>
+        </div>
+        </section>
+
+        <!-- 7. Why not SQL -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-ban"></i> Why Not Just Use SQL?<span class="title-line"></span></div>
+        <div class="row-wrap fade-up">
+            <div class="card3"><i class="fas fa-file-lines"></i><h4>10 million documents</h4><p>Each one represented by 1,536 numbers (dimensions).</p></div>
+            <div class="card3"><i class="fas fa-triangle-exclamation"></i><h4>Comparing every pair</h4><p>Checking a query against every stored vector one by one becomes extremely expensive at this scale.</p></div>
+            <div class="card3"><i class="fas fa-bolt"></i><h4>What's needed instead</h4><p>Efficient indexing, fast nearest-neighbour search, scalability, and metadata filtering – a vector database's whole job.</p></div>
+        </div>
+        </section>
+
+        <!-- 8. Brute force slider -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-weight-hanging"></i> How Many Numbers Do You Actually Need?<span class="title-line"></span></div>
+        <p class="lede fade-up">Dimension is a budget decision, not a quality dial. Every extra dimension costs storage, memory, and search time – forever, on every vector you ever index. Move the sliders.</p>
+        <div class="slider-box fade-up">
+            <div class="slider-row">
+                <label>Number of chunks in the corpus <span class="val" id="chunkVal">1,000,000</span></label>
+                <input type="range" id="chunkSlider" min="10000" max="10000000" step="10000" value="1000000">
+            </div>
+            <div class="slider-row">
+                <label>Dimension d <span class="val" id="dimVal">768</span></label>
+                <input type="range" id="dimSlider" min="128" max="3072" step="8" value="768">
+            </div>
+            <div class="stat-boxes">
+                <div class="stat-box"><div class="lbl">Raw vector storage</div><div class="num" id="storageVal">–</div></div>
+                <div class="stat-box"><div class="lbl">With HNSW graph (≈ +40%)</div><div class="num" id="hnswVal">–</div></div>
+                <div class="stat-box warn"><div class="lbl">Brute-force scan, per query</div><div class="num" id="scanVal">–</div></div>
+            </div>
+            <p class="bar-caption" style="margin-top:.9rem;" id="sliderMsg"></p>
+        </div>
+        </section>
+
+        <!-- 9. Four families of index -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-sitemap"></i> The Four Families of Index<span class="title-line"></span></div>
+        <p class="lede fade-up">Exact search checks a query against every vector: cost grows as <span class="mono">O(N)</span> – very expensive at millions of vectors. Every vector database is a wrapper around one of the structures below. Tap a family, then play with it.</p>
+        <div class="fade-up">
+            <div class="tabs-nav" id="famTabs">
+                <button class="tab-btn active" data-fam="0">Flat (brute-force)</button>
+                <button class="tab-btn" data-fam="1">IVF (inverted file)</button>
+                <button class="tab-btn" data-fam="2">HNSW (graph)</button>
+                <button class="tab-btn" data-fam="3">PQ (quantisation)</button>
+                <button class="tab-btn" data-fam="4">LSH (hashing)</button>
+            </div>
+            <div class="panel-box" id="famPanel"></div>
+        </div>
+        </section>
+
+        <!-- HNSW analogy -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-road"></i> HNSW, in One Picture<span class="title-line"></span></div>
+        <p class="fade-up lede">Think of HNSW as a highway system. The top layer has only a few long-range "airports" – big jumps across the whole space. Land near your destination, then drop down a layer to "national highways," then "city streets," until you reach the exact house. A multi-layer graph like this avoids checking every document, cutting search time from <span class="mono">O(N)</span> to roughly <span class="mono">O(log N)</span>.</p>
+        <div class="fade-up" style="display:flex; justify-content:center;">
+            <svg class="draw-svg" width="520" height="220" viewBox="0 0 520 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="10" y="20" font-size="11" fill="#0b2a4a" font-weight="700">Layer 2 – airports</text>
+                <circle cx="60" cy="45" r="6" fill="#1a4a6e"/><circle cx="260" cy="35" r="6" fill="#1a4a6e"/><circle cx="450" cy="50" r="6" fill="#1a4a6e"/>
+                <line x1="60" y1="45" x2="260" y2="35" stroke="#1a4a6e" stroke-width="1.5"/>
+                <line x1="260" y1="35" x2="450" y2="50" stroke="#1a4a6e" stroke-width="1.5"/>
+                <text x="10" y="95" font-size="11" fill="#0b2a4a" font-weight="700">Layer 1 – highways</text>
+                <circle cx="60" cy="120" r="5" fill="#2a6a90"/><circle cx="160" cy="110" r="5" fill="#2a6a90"/><circle cx="260" cy="115" r="5" fill="#2a6a90"/><circle cx="360" cy="105" r="5" fill="#2a6a90"/><circle cx="450" cy="120" r="5" fill="#2a6a90"/>
+                <line x1="60" y1="120" x2="160" y2="110" stroke="#2a6a90" stroke-width="1.2"/>
+                <line x1="160" y1="110" x2="260" y2="115" stroke="#2a6a90" stroke-width="1.2"/>
+                <line x1="260" y1="115" x2="360" y2="105" stroke="#2a6a90" stroke-width="1.2"/>
+                <line x1="360" y1="105" x2="450" y2="120" stroke="#2a6a90" stroke-width="1.2"/>
+                <text x="10" y="170" font-size="11" fill="#0b2a4a" font-weight="700">Layer 0 – every street (all vectors)</text>
+                <circle cx="40" cy="195" r="3.5" fill="#93c5b5"/><circle cx="90" cy="190" r="3.5" fill="#93c5b5"/><circle cx="140" cy="198" r="3.5" fill="#93c5b5"/><circle cx="190" cy="188" r="3.5" fill="#93c5b5"/><circle cx="240" cy="196" r="3.5" fill="#93c5b5"/><circle cx="290" cy="190" r="3.5" fill="#93c5b5"/><circle cx="340" cy="197" r="3.5" fill="#93c5b5"/><circle cx="390" cy="189" r="3.5" fill="#93c5b5"/><circle cx="440" cy="196" r="3.5" fill="#93c5b5"/><circle cx="480" cy="190" r="3.5" fill="#d97706"/>
+                <line x1="40" y1="195" x2="480" y2="190" stroke="#c7ddd3" stroke-width="1" stroke-dasharray="3,3"/>
+                <text x="486" y="180" font-size="10" fill="#d97706" font-weight="700">query</text>
+            </svg>
+        </div>
+        </section>
+
+        <!-- 10. Popular vector databases -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-server"></i> Popular Vector Databases<span class="title-line"></span></div>
+        <div class="row-wrap fade-up">
+            <div class="db-card"><span class="tag">MANAGED</span><h4><i class="fas fa-cloud"></i> Pinecone</h4><ul><li><i class="fas fa-check"></i>Cloud-native</li><li><i class="fas fa-check"></i>Zero-ops, pay-per-use</li><li><i class="fas fa-check"></i>High scalability</li></ul></div>
+            <div class="db-card"><span class="tag">OPEN-SOURCE</span><h4><i class="fas fa-project-diagram"></i> Weaviate</h4><ul><li><i class="fas fa-check"></i>GraphQL support</li><li><i class="fas fa-check"></i>Hybrid search built in</li></ul></div>
+            <div class="db-card"><span class="tag">LARGE SCALE</span><h4><i class="fas fa-network-wired"></i> Milvus</h4><ul><li><i class="fas fa-check"></i>Distributed architecture</li><li><i class="fas fa-check"></i>High-performance ANN</li></ul></div>
+            <div class="db-card"><span class="tag">RUST</span><h4><i class="fas fa-filter"></i> Qdrant</h4><ul><li><i class="fas fa-check"></i>Advanced payload filtering</li><li><i class="fas fa-check"></i>Fast indexing</li></ul></div>
+            <div class="db-card"><span class="tag">PROTOTYPING</span><h4><i class="fas fa-feather"></i> Chroma</h4><ul><li><i class="fas fa-check"></i>Lightweight</li><li><i class="fas fa-check"></i>Easy integration</li></ul></div>
+            <div class="db-card"><span class="tag">LIBRARY</span><h4><i class="fas fa-meta"></i> FAISS</h4><ul><li><i class="fas fa-check"></i>Built by Meta</li><li><i class="fas fa-check"></i>Extremely fast search library, not a full database</li></ul></div>
+        </div>
+        </section>
+
+        <!-- 11. Three kinds of vector store -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-layer-group"></i> Three Kinds of "Vector Database"<span class="title-line"></span></div>
+        <p class="lede fade-up">The label gets used loosely. Knowing which of these three you're looking at answers most other questions about it.</p>
+        <div class="fade-up">
+            <div class="tabs-nav" id="landTabs">
+                <button class="tab-btn active" data-land="0">Library</button>
+                <button class="tab-btn" data-land="1">Dedicated server</button>
+                <button class="tab-btn" data-land="2">Extension</button>
+            </div>
+            <div class="panel-box" id="landPanelBox">
+                <p id="landText"><strong>Runs inside your process.</strong> FAISS, Annoy, hnswlib, ScaNN. No server, no persistence layer, barely any metadata filtering – you get raw index structures and handle the rest yourself. Fast, minimal, ideal for research.</p>
+            </div>
+        </div>
+        <div class="callout blue fade-up">Advice for real projects: start with <strong>FAISS flat</strong> or <strong>Chroma</strong> on a laptop. Move to <strong>Qdrant</strong> or <strong>pgvector</strong> once you have real users. Don't reach for a distributed cluster for 40,000 chunks – at that size, any of these tools answers in a few milliseconds.</div>
+        </section>
+
+        <!-- 12. Vector DB comparison table -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-table"></i> Vector Database Landscape<span class="title-line"></span></div>
+        <table class="data-table fade-up">
+            <tr><th>System</th><th>Type</th><th>ANN algorithms</th><th>Scaling</th><th>Best for</th></tr>
+            <tr><td>Pinecone</td><td>Managed</td><td>Proprietary (HNSW-based)</td><td>Horizontal, serverless</td><td>Zero-ops teams, pay-per-use</td></tr>
+            <tr><td>Weaviate</td><td>Self-host / Cloud</td><td>HNSW</td><td>Horizontal (replication)</td><td>Complex objects, GraphQL apps</td></tr>
+            <tr><td>Milvus</td><td>Self-host / Cloud</td><td>HNSW, IVF-PQ, DiskANN</td><td>Horizontal (sharding)</td><td>Billion-scale collections</td></tr>
+            <tr><td>Qdrant</td><td>Self-host / Cloud</td><td>HNSW (on-disk option)</td><td>Horizontal (sharding)</td><td>Filtering-heavy workloads</td></tr>
+            <tr><td>Chroma</td><td>Self-host</td><td>HNSW (via hnswlib)</td><td>Single-node</td><td>Prototyping, local dev</td></tr>
+            <tr><td>pgvector</td><td>Postgres extension</td><td>IVFFlat, HNSW</td><td>Vertical</td><td>Teams already on Postgres, &lt;1M vectors</td></tr>
+            <tr><td>FAISS</td><td>Library, not a DB</td><td>IVF-PQ, HNSW, LSH</td><td>Single-node (GPU optional)</td><td>Custom pipelines, research</td></tr>
+            <tr><td>Elasticsearch 8+</td><td>Self-host / Cloud</td><td>HNSW (dense_vector)</td><td>Horizontal (sharding)</td><td>Hybrid keyword + vector search</td></tr>
+        </table>
+        </section>
+
+        <!-- 13. RAG Pipeline stepper -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-diagram-project"></i> Embeddings and Vector Databases in RAG<span class="title-line"></span></div>
+        <p class="lede fade-up">Nine steps turn a folder of documents into a grounded answer. Click through them.</p>
+        <div class="fade-up">
+            <div class="stepper-track" id="ragSteps">
+                <div class="step-pill active" data-step="0">1. Collect</div>
+                <div class="step-pill" data-step="1">2. Chunk</div>
+                <div class="step-pill" data-step="2">3. Embed chunks</div>
+                <div class="step-pill" data-step="3">4. Store</div>
+                <div class="step-pill" data-step="4">5. User query</div>
+                <div class="step-pill" data-step="5">6. Embed query</div>
+                <div class="step-pill" data-step="6">7. Retrieve</div>
+                <div class="step-pill" data-step="7">8. Send to LLM</div>
+                <div class="step-pill" data-step="8">9. Generate answer</div>
+            </div>
+            <div class="step-display">
+                <div class="num-badge" id="ragNum">1</div>
+                <div><h4 id="ragTitle">Documents are collected</h4><p id="ragDesc">Every source file that should be searchable – PDFs, pages, tickets, contracts – is gathered in one place.</p></div>
+            </div>
+        </div>
+        </section>
+
+        <!-- 14. Dense vs sparse -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-code-compare"></i> Dense Vectors Don't Replace Keywords<span class="title-line"></span></div>
+        <p class="lede fade-up">Dense (embedding) search and sparse (keyword, e.g. BM25) search fail in <em>different</em> places – exactly the condition where combining them helps.</p>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-brain"></i> Where dense fails</h3>
+                <ul>
+                    <li><i class="fas fa-hashtag"></i> Exact identifiers: art. 27-3, ISO 8601, part numbers</li>
+                    <li><i class="fas fa-user-tag"></i> Rare proper nouns the model never saw</li>
+                    <li><i class="fas fa-not-equal"></i> Negation: "with insurance" vs "without insurance" often look almost identical</li>
+                    <li><i class="fas fa-calendar"></i> Numbers and dates</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-font"></i> Where sparse fails</h3>
+                <ul>
+                    <li><i class="fas fa-arrows-left-right"></i> Paraphrase and synonyms</li>
+                    <li><i class="fas fa-language"></i> Cross-language retrieval</li>
+                    <li><i class="fas fa-comment"></i> Conversational questions with none of the document's words</li>
+                    <li><i class="fas fa-water"></i> Word-sense ambiguity – the river "bank" problem</li>
+                </ul>
+            </div>
+        </div>
+        <p class="lede fade-up">The standard fix is <strong>hybrid search</strong>: run both retrievers and merge the ranked lists, usually with Reciprocal Rank Fusion. A cheap middle path is <strong>learned sparse</strong> models like SPLADE – an inverted index whose weights come from a transformer, giving synonym expansion while keeping exact-term precision.</p>
+        </section>
+
+        <!-- 15. Metadata filtering -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-filter-circle-xmark"></i> Metadata Filters, and Why the Order Matters<span class="title-line"></span></div>
+        <p class="lede fade-up">Real questions come with constraints: only this year, only this faculty, only documents this user may read. Combining a filter with a nearest-neighbour search is harder than it looks, and the two naive strategies both break.</p>
+        <div class="fade-up panel-box">
+            <div class="tabs-nav" id="filterTabs">
+                <button class="tab-btn active" data-filter="0">Post-filter</button>
+                <button class="tab-btn" data-filter="1">Pre-filter</button>
+                <button class="tab-btn" data-filter="2">Filtered search (what real engines do)</button>
+            </div>
+            <p class="bar-caption" style="margin-bottom:.9rem;">Query: <strong>"exam deferral rules"</strong> · Filter: <span class="mono" style="color:#d97706;font-weight:700;">year = 2026</span> · Want k = 3</p>
+            <div id="filterList"></div>
+            <div class="stat-row">
+                <div class="stat-chip"><span>Results returned</span><b id="filterReturned">–</b></div>
+                <div class="stat-chip"><span>Vectors examined</span><b id="filterExamined">–</b></div>
+            </div>
+            <p class="bar-caption" id="filterMsg" style="margin-top:.9rem;"></p>
+        </div>
+        <div class="callout blue fade-up">Qdrant, Weaviate, and Milvus solve this with <strong>filterable HNSW</strong>: the filter applies during graph traversal, and if the filter is very selective the engine falls back to a brute-force scan of the matching subset. Practical rule: index the fields you filter on, and check whether your engine supports filtered search natively before designing a schema that depends on it.</div>
+
+        <h3 class="fade-up" style="font-weight:700;color:#0b2a4a;margin:1.6rem 0 .8rem;">What to put in metadata</h3>
+        <div class="row-wrap fade-up">
+            <div class="card3"><i class="fas fa-filter"></i><h4>For filtering</h4><p>Language, date, department, document type, access level, tenant id.</p></div>
+            <div class="card3"><i class="fas fa-quote-right"></i><h4>For citation</h4><p>Source file, page number, section title, URL – everything the answer needs to point back at.</p></div>
+            <div class="card3"><i class="fas fa-wrench"></i><h4>For maintenance</h4><p>Embedding model name and version, ingestion date, content hash.</p></div>
+        </div>
+        <div class="callout fade-up">Storing the <strong>embedding model name</strong> in every record sounds bureaucratic until the day you upgrade the model. Then it's the only thing that tells you which vectors are stale and must be recomputed.</div>
+        </section>
+
+        <!-- 16. Challenges -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-triangle-exclamation"></i> Challenges in Embedding-Based Retrieval<span class="title-line"></span></div>
+        <div class="row-wrap fade-up">
+            <div class="card3"><i class="fas fa-gauge-high"></i><h4>Embedding quality</h4><p>Poor embeddings lead directly to poor retrieval – there's no fixing it downstream.</p></div>
+            <div class="card3"><i class="fas fa-stethoscope"></i><h4>Domain adaptation</h4><p>General-purpose embeddings can struggle with medical texts, legal documents, or scientific literature.</p></div>
+            <div class="card3"><i class="fas fa-window-restore"></i><h4>Large context windows</h4><p>Retrieving too many chunks raises cost and adds noise that can confuse the model.</p></div>
+            <div class="card3"><i class="fas fa-hard-drive"></i><h4>Storage requirements</h4><p>Millions of vectors need real memory and disk resources.</p></div>
+        </div>
+        </section>
+
+        <!-- 17. Six mistakes - reveal cards -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-bug"></i> Six Mistakes That Cost Real Projects Real Time<span class="title-line"></span></div>
+        <p class="lede fade-up">Each of these produces a system that runs without any error – and simply answers worse. Tap to reveal.</p>
+        <div class="fade-up" id="mistakeAccordion">
+            <div class="reveal-card"><div class="reveal-front"><span>Different model for queries and documents</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>The query encoder and passage encoder must be the same model, or a matched pair trained together (like DPR). Embed your corpus with MiniLM and your queries with BGE, and the two live in unrelated spaces. Similarity scores still come out – they just mean nothing.</p></div></div>
+            <div class="reveal-card"><div class="reveal-front"><span>Changing the model without re-indexing</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>Vectors from model A and model B are not comparable. Upgrading the embedding model means recomputing every vector in the collection – there's no partial upgrade. Store the model name in every record so you can tell what's stale.</p></div></div>
+            <div class="reveal-card"><div class="reveal-front"><span>Forgetting the instruction prefix</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>E5, BGE, and GTE expect query: and passage: prefixes. Skipping them quietly costs several points of recall – nothing warns you.</p></div></div>
+            <div class="reveal-card"><div class="reveal-front"><span>Chunks longer than the model's limit</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>A 512-token model given a 900-token chunk encodes the first 512 and drops the rest. Whole sections of your corpus quietly become unsearchable.</p></div></div>
+            <div class="reveal-card"><div class="reveal-front"><span>Mixing metrics or skipping normalisation</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>Index built for L2 distance, vectors never normalised, queries scored with cosine similarity. Everything runs – the rankings are simply wrong. Fix the metric in the index config and normalise on write, once.</p></div></div>
+            <div class="reveal-card"><div class="reveal-front"><span>Judging quality by eyeballing three queries</span><span class="tap">tap to reveal</span></div><div class="reveal-back"><p>Three manual checks feel convincing and hide the failure modes that matter. Build the small labelled evaluation set from criterion 01 and measure recall properly before trusting the system.</p></div></div>
+        </div>
+        </section>
+
+        <!-- 18. Best practices -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-star"></i> Best Practices<span class="title-line"></span></div>
+        <div class="row-wrap fade-up">
+            <div class="card3"><i class="fas fa-award"></i><h4>Use high-quality embeddings</h4><p>Choose models optimised for retrieval, not just general text similarity.</p></div>
+            <div class="card3"><i class="fas fa-scissors"></i><h4>Chunk carefully</h4><p>Avoid chunks that are too small (lose context) or too large (lose precision, get truncated).</p></div>
+            <div class="card3"><i class="fas fa-tags"></i><h4>Store metadata</h4><p>Enable filtering by author, date, category, language, and access level.</p></div>
+            <div class="card3"><i class="fas fa-sort"></i><h4>Re-rank results</h4><p>Apply a secondary ranking model to the top candidates before answering.</p></div>
+            <div class="card3"><i class="fas fa-chart-line"></i><h4>Continuously evaluate</h4><p>Track precision, recall, and retrieval accuracy over time, not just once at launch.</p></div>
+        </div>
+        </section>
+
+        <!-- Key takeaway -->
+        <section class="block" data-sec>
+        <div class="section-title fade-up"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+        <div class="key-box fade-up">
+            <p>An embedding turns meaning into geometry, so "close" numbers mean "close" ideas – even with zero shared words. A vector database exists purely to store that geometry at scale and search it in milliseconds. Neither one replaces keyword search or your relational database; each covers what the other misses, and the strongest systems combine all three.</p>
+        </div>
+        </section>
+
+    </div>
+</div>
+
+<script>
+// ---------- Fade-up / SVG draw observer ----------
+const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+}, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+// ---------- Generic tabs helper ----------
+function setupTabs(navId, dataAttr, contentMap, textElId, panelBoxId){
+    const nav = document.getElementById(navId);
+    if(!nav) return;
+    nav.querySelectorAll('.tab-btn').forEach(btn=>{
+        btn.addEventListener('click', ()=>{
+            nav.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            const key = btn.getAttribute(dataAttr);
+            const box = document.getElementById(panelBoxId);
+            box.style.opacity = 0;
+            setTimeout(()=>{
+                document.getElementById(textElId).innerHTML = contentMap[key];
+                box.style.opacity = 1;
+            }, 120);
+        });
+    });
+}
+
+// ---------- Byte formatter ----------
+function fmt(b){ const u=["B","KB","MB","GB","TB"]; let i=0; while(b>=1024 && i<4){ b/=1024; i++; } return b.toFixed(b<10?2:1)+' '+u[i]; }
+
+// ---------- Four families of index ----------
+const FAM_HTML = {
+flat: `<span class="tag-pill">Exact · no training · no parameters</span>
+<h3 style="margin:.9rem 0 .5rem;color:#0b2a4a;">Store the vectors in a list and compare them all</h3>
+<p style="font-size:.9rem;color:#475569;">Every query computes N dot products. Recall is 1.0 by definition – there is no approximation. Memory is exactly N × d × 4 bytes.</p>
+<div class="prosconsgrid">
+<div class="proscons good"><b>Use it when</b>Under ~100,000 vectors – or as the ground truth for measuring the recall of any approximate index you build afterwards. You can't report recall without an exact baseline to compare to.</div>
+<div class="proscons bad"><b>Avoid when</b>Millions of vectors with interactive latency requirements. Cost grows strictly linearly and there's no knob to turn.</div>
+</div>
+<div class="callout" style="margin-top:1rem;">In FAISS this is <span class="mono">IndexFlatIP</span> or <span class="mono">IndexFlatL2</span>. Beginners often skip it and reach for HNSW – usually a mistake on a corpus of a few thousand chunks, where flat is both faster to build and perfectly accurate.</div>`,
+
+ivf: `<span class="tag-pill amber">Approximate · needs training · parameters: nlist, nprobe</span>
+<h3 style="margin:.9rem 0 .5rem;color:#0b2a4a;">Cut the space into cells, search only a few of them</h3>
+<p style="font-size:.9rem;color:#475569;">Run k-means over the vectors to get <span class="mono">nlist</span> centroids. Every vector files under its nearest centroid – an inverted list, just like the posting lists of a keyword index. At query time, find the <span class="mono">nprobe</span> closest centroids and scan only those lists.</p>
+<div class="slider-row" style="margin-top:1rem;">
+    <label>nprobe – cells visited <span class="val" id="ivfVal">1</span></label>
+    <input type="range" id="ivfSlider" min="1" max="9" value="1">
+</div>
+<div id="ivfSvgBox" style="display:flex;justify-content:center;margin:1rem 0;"></div>
+<div class="stat-row">
+    <div class="stat-chip"><span>Cells searched</span><b id="ivfCells">1 / 9</b></div>
+    <div class="stat-chip"><span>Vectors compared</span><b id="ivfVectors">–</b></div>
+    <div class="stat-chip"><span>True nearest found?</span><b id="ivfFound">–</b></div>
+</div>
+<p class="bar-caption" id="ivfMsg" style="margin-top:.8rem;"></p>
+<div class="callout" style="margin-top:1rem;"><strong>Rule of thumb:</strong> nlist ≈ √N, then raise nprobe until recall is acceptable. IVF must be trained on a sample before you can add data – and if your data distribution shifts later, the centroids grow stale and recall drifts down.</div>`,
+
+hnsw: `<span class="tag-pill blue">Approximate · no training · parameters: M, ef_construction, ef_search</span>
+<h3 style="margin:.9rem 0 .5rem;color:#0b2a4a;">A navigable graph with express layers</h3>
+<p style="font-size:.9rem;color:#475569;">Build a graph where each vector links to its M nearest neighbours, then add sparse upper layers with long-range links – like a motorway network above local roads. Search starts at the top, greedily walks toward the query, drops a level, repeats. Press play to watch a search descend.</p>
+<div id="hnswSvgBox" style="margin:1rem 0;"></div>
+<button class="play-btn" id="hnswPlayBtn">Run a search</button>
+<p class="bar-caption" id="hnswMsg" style="margin-top:.8rem;"></p>
+<div class="prosconsgrid">
+<div class="proscons good"><b>Strengths</b>Best recall-per-millisecond of any mainstream index. Supports incremental inserts with no retraining – the default in Qdrant, Weaviate, Milvus, Elasticsearch, and pgvector.</div>
+<div class="proscons bad"><b>Costs</b>The graph itself takes memory – roughly M × 8 bytes per vector on top of the vectors. Deletions only mark nodes as removed, so heavy churn needs periodic rebuilding.</div>
+</div>`,
+
+pq: `<span class="tag-pill rose">Compression · combines with IVF or HNSW</span>
+<h3 style="margin:.9rem 0 .5rem;color:#0b2a4a;">Replace each vector with a short code</h3>
+<p style="font-size:.9rem;color:#475569;">Split the vector into m sub-vectors. Cluster each slice separately into 256 centroids. Store, per slice, only the id of the closest centroid – one byte. A 768-dimension float32 vector (3,072 bytes) becomes just m bytes. Distances are then estimated from a small lookup table instead of the real numbers.</p>
+<div class="row-wrap" style="margin-top:1rem;">
+  <div style="flex:1;min-width:220px;">
+    <div class="slider-row"><label>Dimension d <span class="val" id="pqDVal">768</span></label><input type="range" id="pqDSlider" min="0" max="5" value="2"></div>
+    <div class="slider-row"><label>Sub-vectors m <span class="val" id="pqMVal">96</span></label><input type="range" id="pqMSlider" min="2" max="9" value="7"></div>
+    <div class="slider-row"><label>Vectors N <span class="val" id="pqNVal">10 M</span></label><input type="range" id="pqNSlider" min="5" max="9" step="0.1" value="7"></div>
+  </div>
+  <div class="stat-boxes" style="flex-direction:column;flex:1;min-width:200px;">
+    <div class="stat-box"><div class="lbl">float32 size</div><div class="num" id="pqRawVal">–</div></div>
+    <div class="stat-box"><div class="lbl">PQ size</div><div class="num" id="pqCompVal">–</div></div>
+    <div class="stat-box warn"><div class="lbl">Compression</div><div class="num" id="pqRatioVal">–</div></div>
+  </div>
+</div>
+<p class="bar-caption" id="pqMsg" style="margin-top:.8rem;"></p>
+<div class="callout" style="margin-top:1rem;">PQ trades accuracy for memory, so it's almost always used with <strong>re-ranking</strong>: retrieve 100 candidates using cheap compressed distances, then re-score those 100 with the exact vectors – most of the memory saving, almost all the accuracy back. Lighter alternatives: <strong>scalar quantisation</strong> to int8 (4× smaller, small quality loss) and <strong>binary quantisation</strong> (32× smaller, needs aggressive re-ranking).</div>`,
+
+lsh: `<span class="tag-pill">Approximate · hashing · mostly of historical interest</span>
+<h3 style="margin:.9rem 0 .5rem;color:#0b2a4a;">Hash functions that collide on purpose</h3>
+<p style="font-size:.9rem;color:#475569;">An ordinary hash function scatters similar inputs. A locality-sensitive hash does the opposite: nearby vectors are likely to land in the same bucket. Random-hyperplane LSH records the sign of the dot product with several random directions, giving a bit string per vector. Search means looking in the matching bucket.</p>
+<div style="background:#0b2440;color:#dce6f1;border-radius:.8rem;padding:1rem 1.2rem;font-family:'JetBrains Mono',monospace;font-size:.82rem;margin:1rem 0;line-height:1.8;overflow-x:auto;">
+h(v) = [ sign(v·r₁), sign(v·r₂), sign(v·r₃), sign(v·r₄) ]<br><br>
+v₁ = "refund policy"&nbsp;&nbsp;&nbsp;&nbsp;→ <span style="color:#6dd6ae;">1 0 1 1</span><br>
+v₂ = "money back rules" → <span style="color:#6dd6ae;">1 0 1 1</span>&nbsp;&nbsp;<span style="color:#8296a8;font-style:italic;"># same bucket</span><br>
+v₃ = "server backups"&nbsp;&nbsp;&nbsp;&nbsp;→ <span style="color:#ff8fa3;">0 1 0 1</span>&nbsp;&nbsp;<span style="color:#8296a8;font-style:italic;"># different bucket</span>
+</div>
+<p style="font-size:.9rem;color:#475569;">LSH has clean theoretical guarantees, which is why every textbook covers it. In practice HNSW beats it comfortably at the same recall, so you'll rarely deploy it – but it's worth knowing for reading older papers.</p>
+<table class="data-table" style="margin-top:1rem;">
+<tr><th>Index</th><th>Build cost</th><th>Memory</th><th>Recall / speed</th><th>Incremental inserts</th></tr>
+<tr><td>Flat</td><td>none</td><td>1×</td><td>perfect / slowest</td><td>yes</td></tr>
+<tr><td>IVF</td><td>k-means training</td><td>≈1×</td><td>good / fast</td><td>yes, but centroids age</td></tr>
+<tr><td>HNSW</td><td>high</td><td>1.3–1.6×</td><td>best / fastest</td><td>yes</td></tr>
+<tr><td>IVF-PQ</td><td>two trainings</td><td>0.03–0.1×</td><td>lower / very fast</td><td>yes</td></tr>
+<tr><td>LSH</td><td>low</td><td>≈1×</td><td>weakest</td><td>yes</td></tr>
+</table>`
+};
+const FAM = ['flat','ivf','hnsw','pq','lsh'];
+function renderFam(i){
+    document.querySelectorAll('#famTabs .tab-btn').forEach((b,j)=>b.classList.toggle('active', i===j));
+    const panel = document.getElementById('famPanel');
+    panel.style.opacity = 0;
+    setTimeout(()=>{
+        panel.innerHTML = FAM_HTML[FAM[i]];
+        panel.style.opacity = 1;
+        if(FAM[i]==='ivf'){ document.getElementById('ivfSlider').addEventListener('input', ivfDraw); ivfDraw(); }
+        if(FAM[i]==='hnsw'){ hnswDraw(0); document.getElementById('hnswPlayBtn').addEventListener('click', hnswPlay); }
+        if(FAM[i]==='pq'){ ['pqDSlider','pqMSlider','pqNSlider'].forEach(id=>document.getElementById(id).addEventListener('input', pqCalc)); pqCalc(); }
+    }, 100);
+}
+document.querySelectorAll('#famTabs .tab-btn').forEach((btn,i)=>{
+    btn.addEventListener('click', ()=>renderFam(i));
+});
+renderFam(0);
+
+/* --- IVF interactive --- */
+const IVFC=[[70,60],[190,50],[310,70],[60,150],[185,145],[315,155],[80,235],[200,245],[300,240]];
+const IVFP=(function(){let s=7,r=()=>((s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff);const a=[];for(let i=0;i<150;i++)a.push([20+r()*340,25+r()*235]);return a;})();
+const IVFQ=[228,178];
+function ivfDraw(){
+    const np=+document.getElementById('ivfSlider').value;
+    document.getElementById('ivfVal').textContent=np;
+    const cd=IVFC.map((c,i)=>({i,d:Math.hypot(c[0]-IVFQ[0],c[1]-IVFQ[1])})).sort((a,b)=>a.d-b.d);
+    const probed=cd.slice(0,np).map(o=>o.i);
+    const assign=IVFP.map(p=>IVFC.map((c,i)=>({i,d:Math.hypot(c[0]-p[0],c[1]-p[1])})).sort((a,b)=>a.d-b.d)[0].i);
+    const trueNN=IVFP.map((p,i)=>({i,d:Math.hypot(p[0]-IVFQ[0],p[1]-IVFQ[1])})).sort((a,b)=>a.d-b.d)[0].i;
+    const found=probed.includes(assign[trueNN]);
+    const nvis=assign.filter(a=>probed.includes(a)).length;
+    let s='<svg viewBox="0 0 380 285" style="width:100%;max-width:420px;height:auto;font-family:Inter">';
+    IVFC.forEach((c,i)=>{ if(probed.includes(i)) s+='<circle cx="'+c[0]+'" cy="'+c[1]+'" r="62" fill="#d97706" opacity=".10"/>';});
+    IVFP.forEach((p,i)=>{
+        const on=probed.includes(assign[i]);
+        s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(i===trueNN?5.5:3)+'" fill="'+(i===trueNN?'#0b8f5e':on?'#1a4a6e':'#cbd5e1')+'" opacity="'+(on||i===trueNN?1:.55)+'"/>';
+    });
+    IVFC.forEach((c,i)=>{s+='<rect x="'+(c[0]-5)+'" y="'+(c[1]-5)+'" width="10" height="10" fill="'+(probed.includes(i)?'#d97706':'#94a3b8')+'" transform="rotate(45 '+c[0]+' '+c[1]+')"/>';});
+    s+='<circle cx="'+IVFQ[0]+'" cy="'+IVFQ[1]+'" r="8" fill="#c8465e" stroke="#fff" stroke-width="2.5"/>';
+    s+='<text x="'+(IVFQ[0]+13)+'" y="'+(IVFQ[1]+4)+'" font-size="11" font-weight="700" fill="#c8465e">query</text>';
+    s+='<text x="'+(IVFP[trueNN][0]+9)+'" y="'+(IVFP[trueNN][1]-7)+'" font-size="10" font-weight="700" fill="#0b8f5e">true nearest</text>';
+    s+='</svg>';
+    document.getElementById('ivfSvgBox').innerHTML=s;
+    document.getElementById('ivfCells').textContent=np+' / 9';
+    document.getElementById('ivfVectors').textContent=nvis+' / 150';
+    document.getElementById('ivfFound').textContent=found?'yes':'no';
+    document.getElementById('ivfFound').style.color=found?'#0b8f5e':'#c8465e';
+    document.getElementById('ivfMsg').innerHTML=found
+        ?'<strong style="color:#0b8f5e;">Found.</strong> We compared only '+nvis+' of 150 vectors and still got the right answer – that is the whole point of the structure.'
+        :'<strong style="color:#c8465e;">Missed.</strong> The true nearest neighbour sits just across a cell boundary, in a cell we did not open. This is the classic IVF failure: points near a border are invisible unless nprobe is high enough. Raise nprobe and watch it appear.';
+}
+
+/* --- HNSW interactive --- */
+const HN={
+    L2:[[60,40],[300,40]],
+    L1:[[60,105],[170,105],[300,105],[230,105]],
+    L0:[[40,180],[95,175],[150,190],[205,178],[250,195],[300,175],[345,185],[125,215],[275,215],[190,215]]
+};
+const HPATH=[['L2',0],['L2',1],['L1',2],['L1',3],['L0',8],['L0',4]];
+function hnswDraw(k){
+    let s='<svg viewBox="0 0 380 250" style="width:100%;max-width:520px;height:auto;font-family:Inter;display:block;margin:0 auto;">';
+    [['L2',18,'layer 2 – few nodes, long links'],['L1',82,'layer 1'],['L0',158,'layer 0 – every vector']].forEach(l=>{
+        s+='<rect x="10" y="'+l[1]+'" width="360" height="'+(l[0]==='L0'?78:56)+'" fill="#f8faff" stroke="#e9edf2" rx="8"/>';
+        s+='<text x="18" y="'+(l[1]+13)+'" font-size="8.5" fill="#7b8b9a" font-family="JetBrains Mono">'+l[2]+'</text>';
+    });
+    ['L2','L1','L0'].forEach(L=>{
+        const P=HN[L];
+        P.forEach((p,i)=>{P.forEach((q,j)=>{if(j>i&&Math.abs(p[0]-q[0])<130)s+='<line x1="'+p[0]+'" y1="'+p[1]+'" x2="'+q[0]+'" y2="'+q[1]+'" stroke="#cbd5e1" stroke-width="1"/>';});});
+    });
+    for(let i=0;i<Math.min(k,HPATH.length)-1;i++){
+        const a=HN[HPATH[i][0]][HPATH[i][1]],b=HN[HPATH[i+1][0]][HPATH[i+1][1]];
+        s+='<line x1="'+a[0]+'" y1="'+a[1]+'" x2="'+b[0]+'" y2="'+b[1]+'" stroke="#d97706" stroke-width="2.6"/>';
+    }
+    ['L2','L1','L0'].forEach(L=>{
+        HN[L].forEach((p,i)=>{
+            const cur=k>0&&HPATH[Math.min(k,HPATH.length)-1][0]===L&&HPATH[Math.min(k,HPATH.length)-1][1]===i;
+            const vis=HPATH.slice(0,k).some(h=>h[0]===L&&h[1]===i);
+            s+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="'+(cur?8:5.5)+'" fill="'+(cur?'#d97706':vis?'#1a4a6e':'#94a3b8')+'"/>';
+        });
+    });
+    s+='<circle cx="250" cy="195" r="13" fill="none" stroke="#0b8f5e" stroke-width="2" stroke-dasharray="3 3"/>';
+    s+='<text x="268" y="199" font-size="10" font-weight="700" fill="#0b8f5e">target</text>';
+    s+='</svg>';
+    document.getElementById('hnswSvgBox').innerHTML=s;
+    const msgs=["Ready. The search will enter at the top layer and walk down.",
+        "<strong>Entry point</strong> on the sparse top layer.","Greedy step: move to the neighbour closest to the query.",
+        "<strong>Drop to layer 1.</strong> Denser graph, shorter hops.","Another greedy step at this level.",
+        "<strong>Drop to layer 0</strong>, where every vector lives.","<strong>Arrived.</strong> Six hops instead of a million comparisons – this is the logarithmic behaviour that makes HNSW fast."];
+    document.getElementById('hnswMsg').innerHTML=msgs[Math.min(k,6)];
+}
+function hnswPlay(){ let k=0; hnswDraw(0); const t=setInterval(()=>{ k++; hnswDraw(k); if(k>=6) clearInterval(t); }, 620); }
+
+/* --- PQ interactive --- */
+const PQD=[128,384,768,1024,1536,3072], PQM=[8,16,32,48,64,96,128,192];
+function pqCalc(){
+    const d=PQD[+document.getElementById('pqDSlider').value];
+    const m=PQM[+document.getElementById('pqMSlider').value-2];
+    const n=Math.round(Math.pow(10,+document.getElementById('pqNSlider').value));
+    document.getElementById('pqDVal').textContent=d;
+    document.getElementById('pqMVal').textContent=m+'  (each covers '+(d/m).toFixed(1)+' dims)';
+    document.getElementById('pqNVal').textContent=n.toLocaleString('en-US');
+    const a=n*d*4, b=n*m;
+    document.getElementById('pqRawVal').textContent=fmt(a);
+    document.getElementById('pqCompVal').textContent=fmt(b);
+    document.getElementById('pqRatioVal').textContent=(a/b).toFixed(0)+'×';
+    document.getElementById('pqMsg').innerHTML=m>=d/4
+        ? 'With this many sub-vectors each code covers only a few dimensions, so the approximation is fine – but the compression is modest.'
+        : '<strong>Aggressive compression.</strong> '+fmt(a)+' of raw vectors fits in '+fmt(b)+'. Each sub-vector is squashed to one of 256 prototypes, so distances become estimates: expect a real drop in recall unless you re-rank the candidates with the exact vectors.';
+}
+
+// Landscape tabs
+setupTabs('landTabs','data-land', {
+    "0": "<strong>Runs inside your process.</strong> FAISS, Annoy, hnswlib, ScaNN. No server, no persistence layer, barely any metadata filtering – you get raw index structures and handle the rest yourself. Fast, minimal, ideal for research.",
+    "1": "<strong>A database you talk to over the network.</strong> Qdrant, Weaviate, Milvus, Chroma, Vespa, and the managed service Pinecone. Comes with persistence, filtering, replication, hybrid search, and an HTTP API – what you deploy once the system has real users.",
+    "2": "<strong>Vectors inside something you already run.</strong> pgvector for PostgreSQL, plus vector fields in Elasticsearch, OpenSearch, Redis, and MongoDB Atlas. Often the right call in a company: one less system to operate, real SQL joins, transactions you already trust."
+}, 'landText', 'landPanelBox');
+
+// ---------- Metadata filter demo ----------
+const FILTER_DOCS=[
+    {t:"Deferral requests must be filed within 15 days",y:2026,s:.91},
+    {t:"Procedure for postponing an examination",y:2024,s:.88},
+    {t:"Exam absence: justification and rescheduling",y:2023,s:.85},
+    {t:"Rules for deferring an exam session",y:2022,s:.83},
+    {t:"Attendance policy for practical sessions",y:2026,s:.61},
+    {t:"Library opening hours during exams",y:2026,s:.44},
+    {t:"Cafeteria menu, spring semester",y:2026,s:.12}
+];
+function renderFilter(m){
+    document.querySelectorAll('#filterTabs .tab-btn').forEach((b,i)=>b.classList.toggle('active', i===m));
+    const byS=[...FILTER_DOCS].sort((a,b)=>b.s-a.s);
+    let shown, exam, msg;
+    if(m===0){
+        const top=byS.slice(0,3);
+        shown=byS.map(d=>({...d,state: top.includes(d) ? (d.y===2026?'returned':'dropped') : 'never'}));
+        exam=FILTER_DOCS.length;
+        const kept=top.filter(d=>d.y===2026).length;
+        msg='<strong style="color:#c8465e;">Only '+kept+' result instead of 3.</strong> The search ran first and returned the three nearest overall; the filter then threw away two of them. You asked for three and got '+kept+'. With a more selective filter you can easily get zero results even though matching documents exist.';
+    } else if(m===1){
+        shown=FILTER_DOCS.map(d=>({...d,state: d.y===2026?'scan':'excluded'})).sort((a,b)=>b.s-a.s);
+        exam=FILTER_DOCS.filter(d=>d.y===2026).length;
+        msg='<strong style="color:#d97706;">Correct results, but the ANN index was bypassed.</strong> Pre-filtering means building the allowed subset first and scanning it exhaustively. Fine when the filter keeps a few thousand vectors. Disastrous when it keeps two million – you are back to brute force.';
+    } else {
+        shown=FILTER_DOCS.map(d=>({...d,state: d.y===2026?'scan':'excluded'})).sort((a,b)=>b.s-a.s);
+        exam=4;
+        msg='<strong style="color:#0b8f5e;">Three results, and the graph was still used.</strong> The engine walks the HNSW graph but only accepts nodes that satisfy the filter, expanding the search until it has k valid candidates. You get correct results at near-ANN speed – this is why "does it support filtered vector search" is a real selection criterion between databases.';
+    }
+    let n=0;
+    document.getElementById('filterList').innerHTML=shown.map(d=>{
+        let cls='faded', tag='';
+        if(d.state==='excluded'){ cls='excluded'; tag='<span class="fstate">filtered out</span>'; }
+        else if(d.state==='dropped'){ cls='dropped'; tag='<span class="fstate">found then discarded</span>'; }
+        else if(d.state==='never'){ cls='excluded'; tag='<span class="fstate">never reached</span>'; }
+        else { if(n<3){ cls='returned'; tag='<span class="fstate">returned</span>'; n++; } else { cls='faded'; } }
+        return '<div class="filter-row '+cls+'"><span class="score">'+d.s.toFixed(2)+'</span><span class="txt">'+d.t+'</span><span class="yr">'+d.y+'</span>'+tag+'</div>';
+    }).join('');
+    document.getElementById('filterReturned').textContent=n;
+    document.getElementById('filterExamined').textContent=exam+' / 7';
+    document.getElementById('filterMsg').innerHTML=msg;
+}
+document.querySelectorAll('#filterTabs .tab-btn').forEach((btn,i)=>{
+    btn.addEventListener('click', ()=>renderFilter(i));
+});
+renderFilter(0);
+
+// ---------- Semantic demo ----------
+const semData = [
+    { q: "What causes climate change?", d: "Greenhouse gases contribute to global warming.", overlap: 5, meaning: 81,
+      ocap: "Almost no shared words between the two sentences.", mcap: "Greenhouse gases and global warming sit close together in meaning-space." },
+    { q: "What is the refund policy?", d: "Customers may request their money back within 30 days of purchase.", overlap: 0, meaning: 79,
+      ocap: "Shared content words: none. \"Refund\" and \"money back\" share no letters.", mcap: "Refund, reimbursement, and money back are close neighbours in meaning-space." },
+    { q: "I went to the bank to check my balance.", d: "I sat by the river bank and watched the water.", overlap: 60, meaning: 25,
+      ocap: "The word \"bank\" is shared, so keyword search scores this pair highly.", mcap: "The two senses of \"bank\" point to very different regions of meaning-space." }
+];
+function paintSem(i){
+    const s = semData[i];
+    document.getElementById('semQ').textContent = s.q;
+    document.getElementById('semD').textContent = s.d;
+    document.getElementById('semOverlapVal').textContent = (s.overlap/100).toFixed(2);
+    document.getElementById('semMeanVal').textContent = (s.meaning/100).toFixed(2);
+    document.getElementById('semOverlapCap').textContent = s.ocap;
+    document.getElementById('semMeanCap').textContent = s.mcap;
+    document.getElementById('semOverlapBar').style.width = '0%';
+    document.getElementById('semMeanBar').style.width = '0%';
+    requestAnimationFrame(()=>{
+        setTimeout(()=>{
+            document.getElementById('semOverlapBar').style.width = s.overlap + '%';
+            document.getElementById('semMeanBar').style.width = s.meaning + '%';
+        }, 60);
+    });
+    const cal = document.getElementById('semCallout');
+    if(i===2){ cal.innerHTML = "<strong>The opposite failure.</strong> Same words, unrelated meaning. Keyword search is fooled by the letters; the embedding correctly tells the two \"banks\" apart."; }
+    else { cal.innerHTML = "<strong>Same failure, everyday case.</strong> Real questions rarely use the exact words of the answer. This is why embeddings, not keyword counts, power modern search."; }
+}
+document.querySelectorAll('#semTabs .tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+        document.querySelectorAll('#semTabs .tab-btn').forEach(b=>b.classList.remove('active'));
+        btn.classList.add('active');
+        paintSem(parseInt(btn.getAttribute('data-sem')));
+    });
+});
+
+// ---------- Accordion ----------
+function setupAccordion(containerId, itemClass){
+    document.querySelectorAll('#' + containerId + ' .' + itemClass).forEach(item=>{
+        item.querySelector('.accordion-header, .reveal-front').addEventListener('click', ()=>{
+            item.classList.toggle('open');
+        });
+    });
+}
+setupAccordion('pickAccordion','accordion-item');
+setupAccordion('mistakeAccordion','reveal-card');
+
+// ---------- Record demo ----------
+document.querySelectorAll('#recordDemo .record-row').forEach(row=>{
+    const note = row.nextElementSibling;
+    note.textContent = row.getAttribute('data-note');
+    row.addEventListener('click', ()=>{
+        const isOpen = note.classList.contains('open');
+        document.querySelectorAll('#recordDemo .record-note.open').forEach(n=>n.classList.remove('open'));
+        if(!isOpen) note.classList.add('open');
+    });
+});
+
+// ---------- Slider demo ----------
+const chunkSlider = document.getElementById('chunkSlider');
+const dimSlider = document.getElementById('dimSlider');
+function fmtNum(n){ return n.toLocaleString('en-US'); }
+function updateSliders(){
+    const chunks = parseInt(chunkSlider.value);
+    const dim = parseInt(dimSlider.value);
+    document.getElementById('chunkVal').textContent = fmtNum(chunks);
+    document.getElementById('dimVal').textContent = dim;
+    const bytes = chunks * dim * 4;
+    const gb = bytes / 1e9;
+    const hnswGb = gb * 1.4;
+    document.getElementById('storageVal').textContent = gb.toFixed(gb<1?3:2) + ' GB';
+    document.getElementById('hnswVal').textContent = hnswGb.toFixed(hnswGb<1?3:2) + ' GB';
+    // brute force: assume ~2 GFLOP/s effective single-thread throughput, 2 flops per dim per comparison
+    const flops = chunks * dim * 2;
+    const ms = (flops / 2e9) * 1000;
+    document.getElementById('scanVal').textContent = ms >= 1000 ? (ms/1000).toFixed(2)+' s' : Math.round(ms) + ' ms';
+    const msg = document.getElementById('sliderMsg');
+    if(ms > 150){ msg.textContent = "A brute-force scan this slow is unusable for an interactive chatbot – this is the moment you need an approximate index."; }
+    else { msg.textContent = "At this size a brute-force scan is still fast enough – an approximate index becomes worth it as the corpus or dimension grows."; }
+}
+chunkSlider.addEventListener('input', updateSliders);
+dimSlider.addEventListener('input', updateSliders);
+updateSliders();
+
+// ---------- RAG Stepper ----------
+const ragData = [
+    {t:"Documents are collected", d:"Every source file that should be searchable – PDFs, pages, tickets, contracts – is gathered in one place."},
+    {t:"Documents are chunked", d:"Long documents are split into smaller passages, small enough to embed well and to fit inside the model's answer context."},
+    {t:"Each chunk is converted into an embedding", d:"The chosen embedding model turns every chunk into a vector."},
+    {t:"Embeddings are stored in a vector database", d:"Vectors, plus their original text and metadata, are indexed for fast nearest-neighbour search."},
+    {t:"User submits a query", d:"A real question arrives in plain language."},
+    {t:"Query is embedded", d:"The same embedding model turns the query into a vector, ideally with the matching query: prefix if the model needs one."},
+    {t:"Nearest document vectors are retrieved", d:"The database returns the chunks whose vectors sit closest to the query vector – optionally filtered by metadata."},
+    {t:"Retrieved documents are sent to the LLM", d:"The retrieved passages are inserted into the prompt as grounding context."},
+    {t:"LLM generates the final answer", d:"The model writes its answer using the retrieved passages instead of relying only on what it memorised during training."}
+];
+document.querySelectorAll('#ragSteps .step-pill').forEach(pill=>{
+    pill.addEventListener('click', ()=>{
+        document.querySelectorAll('#ragSteps .step-pill').forEach(p=>p.classList.remove('active'));
+        pill.classList.add('active');
+        const i = parseInt(pill.getAttribute('data-step'));
+        document.getElementById('ragNum').textContent = i+1;
+        document.getElementById('ragTitle').textContent = ragData[i].t;
+        document.getElementById('ragDesc').textContent = ragData[i].d;
+    });
+});
+</script>
+</body>
+</html>

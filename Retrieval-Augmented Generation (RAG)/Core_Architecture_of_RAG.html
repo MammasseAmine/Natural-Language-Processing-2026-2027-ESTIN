@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 10 – Core Architecture of RAG</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family:'Inter', sans-serif;
+  background:#f4f7fc;
+  color:#1e293b;
+  min-height:100vh;
+  line-height:1.6;
+}
+
+.presentation-card { width:100%; background:#fff; box-shadow:0 4px 24px rgba(0,20,40,0.06); overflow:hidden; }
+
+/* ---------- HEADER ---------- */
+.hero {
+  background:linear-gradient(145deg,#0b2a4a 0%,#1a4a6e 100%);
+  padding:2rem 3rem; color:#fff; text-align:center; position:relative; overflow:hidden;
+}
+.hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight:700; letter-spacing:-0.02em; margin-bottom:0.4rem; }
+.hero .chapter-badge {
+  display:inline-block; background:rgba(255,255,255,0.15); backdrop-filter:blur(4px);
+  padding:0.3rem 1.5rem; border-radius:100px; font-size:0.95rem; font-weight:500;
+  letter-spacing:0.5px; border:1px solid rgba(255,255,255,0.15); margin-top:0.5rem;
+}
+.hero p.subtitle { margin-top:0.8rem; font-size:0.95rem; color:#cfe0f0; max-width:560px; margin-left:auto; margin-right:auto; }
+.lesson-nav {
+  position:absolute; top:50%; z-index:2; display:flex; width:52px; height:52px;
+  align-items:center; justify-content:center; border:1px solid rgba(255,255,255,.35);
+  border-radius:50%; color:#fff; background:rgba(255,255,255,.08); font-size:1.35rem;
+  text-decoration:none; transform:translateY(-50%);
+  transition:background .2s ease, border-color .2s ease, transform .2s ease;
+}
+.lesson-nav.previous { left:.4rem; }
+.lesson-nav.next { right:.4rem; }
+.lesson-nav:hover, .lesson-nav:focus-visible {
+  border-color:rgba(255,255,255,.7); background:rgba(255,255,255,.18);
+  transform:translateY(-50%) scale(1.05);
+}
+.lesson-nav:focus-visible { outline:3px solid #8dc7ed; outline-offset:3px; }
+
+/* progress bar */
+.progress-track { position:sticky; top:0; height:4px; background:#e2eaf3; z-index:50; }
+.progress-fill { height:100%; width:0%; background:linear-gradient(90deg,#1a4a6e,#3d7fb3); transition:width .1s linear; }
+
+/* ---------- CONTENT ---------- */
+.content { padding:2.5rem 3rem 3rem; width:100%; }
+
+.section-title {
+  font-size:1.35rem; font-weight:700; margin-bottom:1.2rem; display:flex; align-items:center;
+  gap:0.75rem; color:#0b2a4a;
+}
+.section-title i { color:#1a4a6e; font-size:1.4rem; width:2rem; text-align:center; }
+.title-line { flex:1; height:2px; background:linear-gradient(90deg,#dce5ef,transparent); margin-left:0.5rem; }
+.section-title.big { margin-top:3rem; padding-top:1.5rem; border-top:2px dashed #e2eaf3; }
+
+/* ---------- FADE-IN ---------- */
+.fade-up { opacity:0; transform:translateY(20px); transition:opacity .7s ease, transform .7s ease; }
+.fade-up.visible { opacity:1; transform:translateY(0); }
+
+.draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline {
+  stroke-dasharray:1000; stroke-dashoffset:1000; transition:stroke-dashoffset 1.5s ease-in-out;
+}
+.draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect,
+.draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset:0; }
+
+/* ---------- PIPELINE ---------- */
+.pipeline { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:0.3rem; margin:1.8rem 0; }
+.pipe-box {
+  background:#f0f6fe; border:2px solid #1a4a6e; border-radius:0.9rem; padding:0.9rem 1.3rem;
+  text-align:center; min-width:130px; font-weight:600; color:#0b2a4a; font-size:0.9rem;
+  cursor:pointer; transition:transform .25s, box-shadow .25s;
+}
+.pipe-box:hover { transform:translateY(-4px); box-shadow:0 8px 18px rgba(11,42,74,0.15); }
+.pipe-box i { display:block; font-size:1.3rem; margin-bottom:0.4rem; color:#1a4a6e; }
+.pipe-arrow { color:#1a4a6e; font-size:1.3rem; padding:0 0.2rem; }
+.pipe-note {
+  background:#e6f0fa; border-left:4px solid #1a4a6e; border-radius:0.6rem; padding:0.9rem 1.2rem;
+  font-size:0.9rem; margin-top:0.5rem; display:none;
+}
+.pipe-note.show { display:block; animation:fadeIn .35s ease; }
+
+@keyframes fadeIn { from{opacity:0; transform:translateY(-6px);} to{opacity:1; transform:translateY(0);} }
+
+/* ---------- CARDS ---------- */
+.comparison-grid { display:flex; flex-wrap:wrap; gap:2rem; margin:1.5rem 0 2rem; }
+.comp-col { flex:1; min-width:260px; background:#f8faff; border-radius:1rem; padding:1.5rem; border:1px solid #e9edf2; }
+.comp-col h3 { font-weight:700; color:#0b2a4a; margin-bottom:0.8rem; display:flex; align-items:center; gap:0.4rem; }
+.comp-col ul { list-style:none; padding:0; }
+.comp-col li { padding:0.4rem 0; border-bottom:1px solid #eceff5; display:flex; align-items:baseline; gap:0.5rem; font-size:0.92rem; }
+.comp-col li i { color:#1a4a6e; width:1.2rem; text-align:center; }
+.comp-col.warn h3 i { color:#b45309; }
+.comp-col.warn li i { color:#b45309; }
+
+.info-grid { display:flex; flex-wrap:wrap; gap:1.2rem; margin-bottom:1.5rem; }
+.info-card { flex:1; min-width:210px; background:#f0f6fe; border-radius:1rem; padding:1.2rem; transition:transform .25s; }
+.info-card:hover { transform:translateY(-3px); }
+.info-card i { color:#1a4a6e; font-size:1.4rem; }
+.info-card h4 { margin:0.5rem 0 0.3rem; color:#0b2a4a; }
+.info-card p { font-size:0.88rem; }
+
+/* ---------- TABS ---------- */
+.tabs { display:flex; gap:0.6rem; margin-bottom:1.2rem; flex-wrap:wrap; }
+.tab-btn {
+  padding:0.55rem 1.2rem; border-radius:2rem; border:1.5px solid #dce5ef; background:#fff;
+  cursor:pointer; font-weight:600; color:#0b2a4a; font-size:0.88rem; font-family:inherit;
+  transition:all .25s;
+}
+.tab-btn:hover { border-color:#1a4a6e; }
+.tab-btn.active { background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+.tab-panel { display:none; }
+.tab-panel.active { display:block; animation:fadeIn .4s ease; }
+
+/* ---------- ACCORDION ---------- */
+.accordion-item { border:1px solid #e2eaf3; border-radius:0.9rem; margin-bottom:0.8rem; overflow:hidden; }
+.accordion-header {
+  padding:1rem 1.3rem; cursor:pointer; display:flex; justify-content:space-between; align-items:center;
+  font-weight:600; color:#0b2a4a; background:#f8faff; font-size:0.95rem; gap:1rem;
+}
+.accordion-header .chevron { transition:transform .3s; color:#1a4a6e; flex-shrink:0; }
+.accordion-item.open .chevron { transform:rotate(180deg); }
+.accordion-body { max-height:0; overflow:hidden; transition:max-height .45s ease; }
+.accordion-body-inner { padding:0 1.3rem 1.1rem; font-size:0.9rem; color:#334155; }
+.accordion-item.open .accordion-body { max-height:400px; }
+.myth-badge { display:inline-block; background:#fde8e8; color:#b91c1c; font-size:0.7rem; font-weight:700; padding:0.15rem 0.6rem; border-radius:1rem; margin-right:0.6rem; }
+.truth-badge { display:inline-block; background:#e2f6ea; color:#0f7a3d; font-size:0.7rem; font-weight:700; padding:0.15rem 0.6rem; border-radius:1rem; margin-bottom:0.4rem; }
+
+/* ---------- SLIDER ---------- */
+.slider-box { background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.5rem; margin:1.5rem 0; }
+.slider-box input[type=range] {
+  width:100%; height:6px; border-radius:3px; background:#dce5ef; appearance:none; margin:1rem 0;
+}
+.slider-box input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none; width:20px; height:20px; border-radius:50%; background:#1a4a6e; cursor:pointer; box-shadow:0 2px 6px rgba(11,42,74,0.4);
+}
+.slider-labels { display:flex; justify-content:space-between; font-size:0.75rem; color:#64748b; }
+.slider-readout { display:flex; gap:1rem; flex-wrap:wrap; margin-top:1rem; }
+.readout-chip { flex:1; min-width:140px; background:#fff; border-radius:0.7rem; padding:0.8rem; text-align:center; border:1px solid #e9edf2; }
+.readout-chip .num { font-size:1.5rem; font-weight:800; color:#0b2a4a; }
+.readout-chip .lab { font-size:0.75rem; color:#64748b; }
+.bar-wrap { height:10px; background:#e2eaf3; border-radius:6px; overflow:hidden; margin-top:0.4rem; }
+.bar-fill { height:100%; border-radius:6px; transition:width .2s ease; }
+
+/* ---------- FLIP CARDS ---------- */
+.flip-grid { display:flex; flex-wrap:wrap; gap:1.2rem; margin:1.5rem 0; }
+.flip-card { perspective:1200px; flex:1; min-width:220px; height:190px; cursor:pointer; }
+.flip-inner { position:relative; width:100%; height:100%; transition:transform .6s; transform-style:preserve-3d; }
+.flip-card.flipped .flip-inner { transform:rotateY(180deg); }
+.flip-front, .flip-back {
+  position:absolute; inset:0; backface-visibility:hidden; border-radius:1rem; padding:1.2rem;
+  display:flex; flex-direction:column; justify-content:center;
+}
+.flip-front { background:#f0f6fe; text-align:center; }
+.flip-front i { font-size:1.8rem; color:#1a4a6e; margin-bottom:0.5rem; }
+.flip-front span.job-num { font-size:0.7rem; color:#5f7d97; font-weight:700; letter-spacing:1px; }
+.flip-front h4 { color:#0b2a4a; margin-top:0.2rem; }
+.flip-back { background:#0b2a4a; color:#fff; transform:rotateY(180deg); font-size:0.85rem; }
+.flip-hint { font-size:0.7rem; color:#94a3b8; text-align:center; margin-top:0.4rem; }
+
+/* ---------- CHAT / EXAMPLE ---------- */
+.messy-card { background:#fef9f0; border:1px solid #f0e0c0; border-radius:1rem; padding:1.8rem; margin:1.5rem 0 2rem; }
+.chat-flow { display:flex; flex-direction:column; gap:0.8rem; max-width:600px; margin:0 auto; }
+.chat-bubble { border-radius:1.2rem; padding:0.9rem 1.3rem; font-size:0.9rem; max-width:85%; }
+.chat-user { background:#0b2a4a; color:#fff; align-self:flex-end; border-bottom-right-radius:0.3rem; }
+.chat-docs { background:#fff; border:1px solid #dce5ef; align-self:flex-start; border-bottom-left-radius:0.3rem; }
+.chat-docs ul { margin:0.4rem 0 0 1rem; }
+.chat-answer { background:#e2f6ea; border:1px solid #b7e6c9; align-self:flex-start; border-bottom-left-radius:0.3rem; color:#0f5132; }
+
+/* ---------- VARIANT STEPS ---------- */
+.variant-row { display:flex; align-items:center; gap:0.6rem; flex-wrap:wrap; font-size:0.85rem; font-weight:600; color:#0b2a4a; margin:0.6rem 0 1.2rem; }
+.variant-chip { background:#f0f6fe; border-radius:0.6rem; padding:0.5rem 0.9rem; }
+.variant-chip.accent { background:#1a4a6e; color:#fff; }
+
+/* ---------- WORKFLOW DIAGRAM ---------- */
+.workflow-wrap { display:flex; gap:1.8rem; align-items:flex-start; flex-wrap:wrap; margin-bottom:1.5rem; }
+.workflow-list { flex:1.15; min-width:280px; }
+.workflow-group-label {
+  font-size:0.68rem; letter-spacing:1.6px; color:#94a3b8; font-weight:700; text-transform:uppercase;
+  margin:1.1rem 0 0.6rem;
+}
+.workflow-group-label:first-child { margin-top:0; }
+.workflow-step {
+  background:#fff; border:1.5px solid #e2eaf3; border-radius:0.8rem; padding:0.75rem 1.1rem;
+  display:flex; align-items:center; gap:0.7rem; cursor:pointer; font-weight:600; color:#1e293b;
+  font-size:0.88rem; transition:all .25s;
+}
+.workflow-step:hover { border-color:#1a4a6e; transform:translateX(2px); }
+.workflow-step.active { background:#0b2a4a; color:#fff; border-color:#0b2a4a; }
+.workflow-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+.workflow-arrow { text-align:center; color:#c2cee0; font-size:0.7rem; line-height:1; margin:0.15rem 0; }
+
+.workflow-detail {
+  position:sticky; top:16px; flex:1; min-width:260px; background:linear-gradient(160deg,#0b2a4a,#123a5e);
+  border-radius:1rem; padding:1.7rem; color:#fff; box-shadow:0 14px 34px rgba(11,42,74,0.28);
+  transition:opacity .2s ease;
+}
+.wd-label { font-size:0.68rem; letter-spacing:1.6px; color:#7fa8cc; font-weight:700; text-transform:uppercase; margin-bottom:0.4rem; }
+.wd-title { font-size:1.25rem; font-weight:700; margin-bottom:1.1rem; }
+.wd-section { margin-bottom:1rem; }
+.wd-section:last-child { margin-bottom:0; }
+.wd-section .wd-h { font-size:0.66rem; letter-spacing:1.3px; color:#9db8d1; font-weight:700; text-transform:uppercase; margin-bottom:0.3rem; }
+.wd-section p { font-size:0.88rem; color:#dfeaf5; line-height:1.55; }
+.wd-fail .wd-h { color:#f0a35c; }
+.wd-fail p { color:#f3d9c2; }
+
+@media (max-width:768px) { .workflow-detail { position:relative; top:auto; } }
+
+/* takeaway */
+.takeaway { background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e; }
+.takeaway p { font-weight:500; font-size:1.05rem; }
+
+code.inline { background:#eef2f8; padding:0.1rem 0.4rem; border-radius:0.35rem; font-size:0.85em; color:#0b2a4a; }
+
+@media (max-width:768px) {
+  .hero { padding:1.8rem 1.5rem; } .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+  .content { padding:1.8rem 1.5rem; }
+  .pipe-arrow { transform:rotate(90deg); }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+<div class="presentation-card">
+
+  <header class="hero">
+    <a class="lesson-nav previous" href="What_is_RAG.html" aria-label="Previous lesson" title="Previous lesson">
+      <i class="fas fa-chevron-left" aria-hidden="true"></i>
+    </a>
+    <a class="lesson-nav next" href="Text_Embeddings_and_Vector_Databases.html" aria-label="Next lesson" title="Next lesson">
+      <i class="fas fa-chevron-right" aria-hidden="true"></i>
+    </a>
+    <h1>Core Architecture of RAG</h1>
+    <div class="chapter-badge">Retriever Meets Generator</div>
+  </header>
+
+  <div class="content">
+
+    <!-- 1. High level -->
+    <div class="section-title fade-up"><i class="fas fa-shapes"></i> The Big Picture<span class="title-line"></span></div>
+    <div class="fade-up">
+      <p style="margin-bottom:1.2rem;">
+        <strong>RAG</strong> stands for <strong>Retrieval-Augmented Generation</strong>. It is a simple idea: before an AI writes an answer,
+        let it first <em>look things up</em>. RAG has two main workers. The <strong>Retriever</strong> is the librarian – it searches a huge pile
+        of documents and pulls out the pages that matter. The <strong>Generator</strong> is the writer – it reads those pages and turns them into
+        one clear answer. Click each box below to see what it does.
+      </p>
+    </div>
+
+    <div class="pipeline fade-up" id="pipeline">
+      <div class="pipe-box" data-note="A person types a real question, like 'What are the symptoms of diabetes?'."><i class="fas fa-user"></i>User Query</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" data-note="The Retriever turns the query into numbers, searches a big document store, and ranks what it finds."><i class="fas fa-search"></i>Retriever</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" data-note="Only the top few documents survive – the ones most likely to hold the real answer."><i class="fas fa-file-alt"></i>Top Documents</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" data-note="The Generator (a large language model) reads the query plus the documents and writes the reply."><i class="fas fa-pen-fancy"></i>Generator</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" data-note="The user gets an answer that is grounded in real, retrieved text – not just memory."><i class="fas fa-comment-dots"></i>Answer</div>
+    </div>
+    <div class="pipe-note" id="pipeNote">Tap a box above to see what that step does.</div>
+
+    <p class="fade-up" style="text-align:center; color:#475569; font-style:italic; margin-top:1rem;">
+      Rule of thumb: the Retriever finds the evidence, the Generator writes the story.
+    </p>
+
+    <!-- 2. Retriever -->
+    <div class="section-title big fade-up"><i class="fas fa-search"></i> The Retriever<span class="title-line"></span></div>
+    <p class="fade-up" style="margin-bottom:1rem;">
+      The Retriever's only job is to find good evidence – it never writes the final answer. It has four jobs, always in the same order:
+      turn the query into a searchable form, search the whole document store, rank what it finds, and hand over only the best few pieces.
+    </p>
+
+    <div class="pipeline fade-up" style="margin-top:0.5rem;">
+      <div class="pipe-box" style="min-width:110px;"><i class="fas fa-i-cursor"></i>1. Encode Query</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" style="min-width:110px;"><i class="fas fa-vector-square"></i>2. Compare Vectors</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" style="min-width:110px;"><i class="fas fa-sort-amount-down"></i>3. Rank Results</div>
+      <span class="pipe-arrow"><i class="fas fa-arrow-right"></i></span>
+      <div class="pipe-box" style="min-width:110px;"><i class="fas fa-list-ol"></i>4. Keep Top-k</div>
+    </div>
+    <p class="fade-up" style="font-size:0.88rem; color:#5f7d97; text-align:center; margin-bottom:1.5rem;">
+      Example: the query <code class="inline">"What are diabetes symptoms?"</code> becomes a list of numbers (an <strong>embedding</strong>),
+      like <code class="inline">[0.12, 0.67, -0.44, ...]</code>. Documents with similar numbers are pulled to the top.
+    </p>
+
+    <!-- Types of retriever - tabs -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin-bottom:0.8rem;"><i class="fas fa-layer-group"></i> Three Ways to Search</h3>
+    <div class="tabs fade-up" id="retrieverTabs">
+      <button class="tab-btn active" data-tab="sparse">Sparse (Keywords)</button>
+      <button class="tab-btn" data-tab="dense">Dense (Meaning)</button>
+      <button class="tab-btn" data-tab="hybrid">Hybrid (Both)</button>
+    </div>
+
+    <div class="fade-up">
+      <div class="tab-panel active" id="tab-sparse">
+        <div class="comparison-grid" style="margin-top:0;">
+          <div class="comp-col"><h3><i class="fas fa-thumbs-up"></i> Strengths</h3><ul>
+            <li><i class="fas fa-bolt"></i> Very fast, cheap to run</li>
+            <li><i class="fas fa-eye"></i> Easy to explain – you can see the matching words</li>
+            <li><i class="fas fa-barcode"></i> Great at exact codes, IDs, and rare terms (like an error code)</li>
+          </ul></div>
+          <div class="comp-col warn"><h3><i class="fas fa-thumbs-down"></i> Weak Points</h3><ul>
+            <li><i class="fas fa-exclamation-triangle"></i> Cannot understand meaning, only matching words</li>
+            <li><i class="fas fa-random"></i> Fails when the question uses different words than the document</li>
+          </ul></div>
+        </div>
+        <p style="font-size:0.88rem; color:#5f7d97;">Common tools: <strong>TF-IDF</strong> and <strong>BM25</strong>. They count and weigh matching words – no training needed.</p>
+      </div>
+
+      <div class="tab-panel" id="tab-dense">
+        <div class="comparison-grid" style="margin-top:0;">
+          <div class="comp-col"><h3><i class="fas fa-thumbs-up"></i> Strengths</h3><ul>
+            <li><i class="fas fa-brain"></i> Understands meaning, not just words</li>
+            <li><i class="fas fa-sync"></i> Handles synonyms and paraphrased questions</li>
+            <li><i class="fas fa-chart-line"></i> Usually gives higher quality results</li>
+          </ul></div>
+          <div class="comp-col warn"><h3><i class="fas fa-thumbs-down"></i> Weak Points</h3><ul>
+            <li><i class="fas fa-microchip"></i> Needs a trained model and more computing power</li>
+            <li><i class="fas fa-map-marker-alt"></i> Struggles outside the topics it was trained on</li>
+          </ul></div>
+        </div>
+        <p style="font-size:0.88rem; color:#5f7d97;">Common tools: <strong>DPR</strong>, <strong>Contriever</strong>, <strong>E5</strong>, <strong>BGE</strong>. They turn text into meaning-vectors.</p>
+      </div>
+
+      <div class="tab-panel" id="tab-hybrid">
+        <div class="fade-in-child" style="background:#f0f6fe; border-radius:1rem; padding:1.4rem; margin-bottom:1rem;">
+          <p style="text-align:center; font-weight:600; color:#0b2a4a;">Final Score = 0.5 × Dense Score + 0.5 × BM25 Score</p>
+        </div>
+        <p style="font-size:0.9rem;">Hybrid retrieval mixes keyword search and meaning search. Most real-world systems use this, because it
+        balances exact matching with true understanding – the best of both.</p>
+      </div>
+    </div>
+
+    <!-- Sparse still wins in 2026 -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.8rem 0 0.8rem;"><i class="fas fa-award"></i> Where Keyword Search Still Wins</h3>
+    <div class="info-grid fade-up">
+      <div class="info-card"><i class="fas fa-hashtag"></i><h4>Rare Identifiers</h4><p>Product codes, error numbers, legal references. Meaning-search blurs them; exact match does not.</p></div>
+      <div class="info-card"><i class="fas fa-bolt"></i><h4>Zero Training</h4><p>An index can be built in minutes on a laptop. No fine-tuning, no drift when the data changes.</p></div>
+      <div class="info-card"><i class="fas fa-eye"></i><h4>Full Explainability</h4><p>You can point to the exact word that produced the score – hard to do with meaning-vectors.</p></div>
+      <div class="info-card"><i class="fas fa-shield-alt"></i><h4>Out-of-Domain Safety</h4><p>A meaning-model trained on the web can fail on legal or medical text it has never seen. Keyword search does not care.</p></div>
+    </div>
+
+    <!-- 3. Generator -->
+    <div class="section-title big fade-up"><i class="fas fa-pen-fancy"></i> The Generator<span class="title-line"></span></div>
+    <p class="fade-up" style="margin-bottom:1rem;">
+      The Generator is normally a large language model. Unlike a normal chatbot, it never answers from memory alone – it always
+      receives two things together: the <strong>original question</strong> and the <strong>retrieved documents</strong>.
+    </p>
+
+    <div class="fade-up messy-card" style="background:#f8faff; border-color:#e2eaf3;">
+      <p style="font-weight:600; color:#0b2a4a; margin-bottom:0.6rem;"><i class="fas fa-file-import"></i> Prompt Augmentation – the documents get inserted before the model writes</p>
+      <div style="background:#fff; border-radius:0.8rem; padding:1rem; font-size:0.85rem; border:1px solid #e9edf2;">
+        <strong>Context:</strong> Doc 1: Symptoms include thirst and fatigue. Doc 2: Early signs include blurred vision.<br>
+        <strong>Question:</strong> What are the symptoms of diabetes?
+      </div>
+      <p style="margin-top:0.8rem; font-size:0.85rem;"><i class="fas fa-arrow-down" style="color:#1a4a6e;"></i> The model then writes an answer <em>using only this evidence</em>:</p>
+      <div style="background:#e2f6ea; border-radius:0.8rem; padding:1rem; font-size:0.85rem; margin-top:0.5rem; color:#0f5132;">
+        "Common symptoms of diabetes include excessive thirst, fatigue, and blurred vision."
+      </div>
+    </div>
+
+    <!-- generator architectures -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.5rem 0 0.8rem;"><i class="fas fa-code-branch"></i> Two Generator Designs</h3>
+    <div class="comparison-grid fade-up" style="margin-top:0;">
+      <div class="comp-col"><h3><i class="fas fa-file-alt"></i> RAG-Sequence</h3>
+        <p style="font-size:0.9rem; margin-bottom:0.6rem;">Uses the <strong>same</strong> retrieved documents for the whole answer.</p>
+        <ul><li><i class="fas fa-check"></i> Best for factual Q&A</li><li><i class="fas fa-check"></i> Keeps the answer consistent</li></ul>
+      </div>
+      <div class="comp-col"><h3><i class="fas fa-stream"></i> RAG-Token</h3>
+        <p style="font-size:0.9rem; margin-bottom:0.6rem;">Can pick <strong>different</strong> documents for each word it writes.</p>
+        <ul><li><i class="fas fa-check"></i> Best for open-ended writing</li><li><i class="fas fa-check"></i> Good for multi-step reasoning</li></ul>
+      </div>
+    </div>
+
+    <!-- Four jobs - flip cards -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.8rem 0 0.8rem;"><i class="fas fa-tasks"></i> The Generator's Four Jobs</h3>
+    <p class="fade-up" style="font-size:0.88rem; color:#5f7d97; margin-bottom:0.6rem;">Tap a card to flip it and see why each job is hard.</p>
+    <div class="flip-grid fade-up" id="flipGrid">
+      <div class="flip-card"><div class="flip-inner">
+        <div class="flip-front"><span class="job-num">JOB 1</span><i class="fas fa-crosshairs"></i><h4>Select</h4></div>
+        <div class="flip-back">Out of five passages, usually only one or two sentences actually matter. The model must find them and ignore the rest.</div>
+      </div></div>
+      <div class="flip-card"><div class="flip-inner">
+        <div class="flip-front"><span class="job-num">JOB 2</span><i class="fas fa-object-group"></i><h4>Synthesise</h4></div>
+        <div class="flip-back">Combine facts spread across passages – a rule in doc 1, an exception in doc 4. This is where answers often go quietly wrong.</div>
+      </div></div>
+      <div class="flip-card"><div class="flip-inner">
+        <div class="flip-front"><span class="job-num">JOB 3</span><i class="fas fa-language"></i><h4>Reformulate</h4></div>
+        <div class="flip-back">Turn dry, formal text into a direct answer, in the user's own words – without changing the meaning.</div>
+      </div></div>
+      <div class="flip-card"><div class="flip-inner">
+        <div class="flip-front"><span class="job-num">JOB 4</span><i class="fas fa-hand-paper"></i><h4>Abstain</h4></div>
+        <div class="flip-back">Notice when the documents don't answer the question – and say so, instead of guessing. Models find this hard.</div>
+      </div></div>
+    </div>
+
+    <!-- 4. Context assembly -->
+    <div class="section-title big fade-up"><i class="fas fa-layer-group"></i> Connecting Retriever to Generator<span class="title-line"></span></div>
+    <p class="fade-up" style="margin-bottom:1rem;">How the retrieved text is packaged changes how well the Generator can use it. Four common strategies:</p>
+
+    <div class="fade-up" id="assemblyAccordion">
+      <div class="accordion-item">
+        <div class="accordion-header"><span><i class="fas fa-link" style="color:#1a4a6e; margin-right:0.5rem;"></i>1. Concatenation</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner">The simplest method: glue every passage into one long string in front of the question. Fast and simple, but the model has to figure out on its own which parts matter.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><i class="fas fa-list-ol" style="color:#1a4a6e; margin-right:0.5rem;"></i>2. Numbered Passages</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner">Each passage gets a marker like [1], [2]. The model can then write an answer with inline citations. This is the most common pattern today.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><i class="fas fa-random" style="color:#1a4a6e; margin-right:0.5rem;"></i>3. Reordered Context</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner">Passages are placed in the smartest order, not just rank order. Models pay most attention to the beginning and end of the context – the middle gets lost.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><i class="fas fa-compress-alt" style="color:#1a4a6e; margin-right:0.5rem;"></i>4. Compressed Context</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner">Passages are shortened by a smaller model first. This cuts noise, but adds delay and can drop important details.</div></div>
+      </div>
+    </div>
+
+    <!-- 5. Trade-offs -->
+    <div class="section-title big fade-up"><i class="fas fa-balance-scale-right"></i> Design Trade-offs<span class="title-line"></span></div>
+
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin-bottom:0.6rem;"><i class="fas fa-sliders-h"></i> Top-k: How Many Documents to Keep?</h3>
+    <p class="fade-up" style="font-size:0.9rem; margin-bottom:0.5rem;">Drag the slider to see what happens as k grows.</p>
+    <div class="slider-box fade-up">
+      <input type="range" min="1" max="5" value="2" step="1" id="kSlider">
+      <div class="slider-labels"><span>k = 1</span><span>k = 3</span><span>k = 5-10</span><span>k = 20</span><span>k = 50+</span></div>
+      <div class="slider-readout">
+        <div class="readout-chip"><div class="num" id="kPrecision">–</div><div class="lab">Precision</div><div class="bar-wrap"><div class="bar-fill" id="kPrecisionBar" style="background:#1a4a6e;"></div></div></div>
+        <div class="readout-chip"><div class="num" id="kRecall">–</div><div class="lab">Recall</div><div class="bar-wrap"><div class="bar-fill" id="kRecallBar" style="background:#0f7a3d;"></div></div></div>
+        <div class="readout-chip"><div class="num" id="kNoise">–</div><div class="lab">Noise</div><div class="bar-wrap"><div class="bar-fill" id="kNoiseBar" style="background:#b91c1c;"></div></div></div>
+      </div>
+      <p id="kExplain" style="font-size:0.85rem; color:#475569; margin-top:0.9rem; text-align:center;"></p>
+    </div>
+
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.6rem 0 0.6rem;"><i class="fas fa-th-large"></i> Chunk Size: Precision vs. Context</h3>
+    <div class="comparison-grid fade-up" style="margin-top:0;">
+      <div class="comp-col"><h3><i class="fas fa-compress"></i> Small Chunks (100–200 tokens)</h3><ul>
+        <li><i class="fas fa-check"></i> Higher precision – nearly all of the passage is relevant</li>
+        <li><i class="fas fa-times" style="color:#b45309;"></i> Can lose the surrounding context</li></ul></div>
+      <div class="comp-col"><h3><i class="fas fa-expand"></i> Large Chunks (500–1000 tokens)</h3><ul>
+        <li><i class="fas fa-check"></i> Keeps more of the full picture</li>
+        <li><i class="fas fa-times" style="color:#b45309;"></i> May bury the fact in extra text</li></ul></div>
+    </div>
+
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.6rem 0 0.6rem;"><i class="fas fa-stopwatch"></i> Latency: Where Does Time Actually Go?</h3>
+    <div class="fade-up" style="background:#f8faff; border:1px solid #e9edf2; border-radius:1rem; padding:1.4rem; margin-bottom:1rem;">
+      <div style="display:flex; align-items:center; gap:1rem; margin-bottom:0.4rem;">
+        <span style="width:110px; font-size:0.85rem; font-weight:600; color:#0b2a4a;">Retrieval</span>
+        <div class="bar-wrap" style="flex:1;"><div class="bar-fill" style="width:0%; background:#1a4a6e;" id="retBar"></div></div>
+        <span style="font-size:0.8rem; color:#64748b;">5–10%</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:1rem;">
+        <span style="width:110px; font-size:0.85rem; font-weight:600; color:#0b2a4a;">Generation</span>
+        <div class="bar-wrap" style="flex:1;"><div class="bar-fill" style="width:0%; background:#b91c1c;" id="genBar"></div></div>
+        <span style="font-size:0.8rem; color:#64748b;">90–99%</span>
+      </div>
+      <p style="font-size:0.85rem; margin-top:0.9rem; color:#475569;">Since the Retriever is already fast, speeding it up barely helps the user. The real time-savers live in the Generator:</p>
+    </div>
+    <div class="info-grid fade-up">
+      <div class="info-card"><i class="fas fa-forward"></i><h4>Speculative Decoding</h4><p>A small "draft" model guesses several words, the big model checks them at once. 2–3x faster.</p></div>
+      <div class="info-card"><i class="fas fa-database"></i><h4>KV Caching</h4><p>Saves earlier calculations so the model doesn't redo work at every step.</p></div>
+      <div class="info-card"><i class="fas fa-weight-hanging"></i><h4>Quantisation</h4><p>Uses smaller numbers (INT8/INT4) inside the model – less memory, similar quality.</p></div>
+    </div>
+
+    <!-- What dense gets wrong -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.6rem 0 0.8rem;"><i class="fas fa-bug"></i> What Meaning-Search Still Gets Wrong</h3>
+    <div class="comparison-grid fade-up" style="margin-top:0;">
+      <div class="comp-col warn"><h3><i class="fas fa-barcode"></i> Exact Identifiers</h3><p style="font-size:0.88rem;">Ask for error code <code class="inline">ORA-01555</code> and meaning-search just places it near "database errors" in general – it misses the exact string. Keyword search finds it instantly.</p></div>
+      <div class="comp-col warn"><h3><i class="fas fa-not-equal"></i> Similarity ≠ Relevance</h3><p style="font-size:0.88rem;">"How do I <strong>cancel</strong> my registration?" and "How do I <strong>confirm</strong> my registration?" sit almost in the same spot in meaning-space – even though they are opposites.</p></div>
+    </div>
+
+    <!-- 6. Complete workflow -->
+    <div class="section-title big fade-up"><i class="fas fa-route"></i> The Full Workflow, Start to Finish<span class="title-line"></span></div>
+    <p class="fade-up" style="font-size:0.9rem; margin-bottom:1rem;">Tap any step to see what it receives, what it produces, and how it fails.</p>
+
+    <div class="workflow-wrap fade-up">
+      <div class="workflow-list" id="workflowList">
+        <div class="workflow-group-label">Offline – built once, reused forever</div>
+        <div class="workflow-step" data-step="0"><span class="workflow-dot" style="background:#3b82f6;"></span>Source documents</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="1"><span class="workflow-dot" style="background:#3b82f6;"></span>Chunking</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="2"><span class="workflow-dot" style="background:#10b981;"></span>Embedding model (document side)</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="3"><span class="workflow-dot" style="background:#10b981;"></span>Vector index</div>
+
+        <div class="workflow-group-label">Online – runs on every question</div>
+        <div class="workflow-step" data-step="4"><span class="workflow-dot" style="background:#f59e0b;"></span>User question</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="5"><span class="workflow-dot" style="background:#f59e0b;"></span>Query encoder</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="6"><span class="workflow-dot" style="background:#f59e0b;"></span>Retriever / search</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="7"><span class="workflow-dot" style="background:#8b5cf6;"></span>Re-ranker (optional)</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="8"><span class="workflow-dot" style="background:#8b5cf6;"></span>Context assembly</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step active" data-step="9"><span class="workflow-dot" style="background:#ef4444;"></span>Generator (the LLM)</div>
+        <div class="workflow-arrow">▾</div>
+        <div class="workflow-step" data-step="10"><span class="workflow-dot" style="background:#ef4444;"></span>Post-processing</div>
+      </div>
+
+      <div class="workflow-detail" id="workflowDetail">
+        <div class="wd-label">Component</div>
+        <div class="wd-title" id="wdTitle">Generator (the LLM)</div>
+        <div class="wd-section"><div class="wd-h">Receives</div><p id="wdReceives">The assembled prompt</p></div>
+        <div class="wd-section"><div class="wd-h">Produces</div><p id="wdProduces">A token-by-token answer conditioned on the context</p></div>
+        <div class="wd-section wd-fail"><div class="wd-h">When it fails</div><p id="wdFails">Ignores the context, mixes it with memorised knowledge, or invents a citation.</p></div>
+      </div>
+    </div>
+
+    <!-- 7. Example -->
+    <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin-bottom:0.8rem;"><i class="fas fa-stethoscope"></i> Worked Example: A Medical Question</h3>
+    <div class="fade-up chat-flow">
+      <div class="chat-bubble chat-user">What causes hypertension?</div>
+      <div class="chat-bubble chat-docs"><strong>Retriever finds:</strong>
+        <ul><li>Doc A – High sodium intake increases risk</li><li>Doc B – Obesity is strongly linked to hypertension</li><li>Doc C – Genetic factors may contribute</li></ul>
+      </div>
+      <div class="chat-bubble chat-answer"><strong>Generator answers:</strong> "Hypertension can result from several factors, including excess sodium, obesity, genetic risk, and lifestyle."</div>
+    </div>
+    <p class="fade-up" style="text-align:center; font-size:0.85rem; color:#5f7d97; margin-top:0.6rem; font-style:italic;">Notice the answer only says things the retrieved documents actually support.</p>
+
+    <!-- 8. Variants -->
+    <div class="section-title big fade-up"><i class="fas fa-code-branch"></i> Three Flavours of RAG<span class="title-line"></span></div>
+    <div class="fade-up">
+      <div class="variant-row"><i class="fas fa-circle" style="font-size:0.5rem;"></i><span class="variant-chip">Naive RAG</span><span style="font-weight:400; color:#475569;">Query → Retrieve → Generate. Nothing fancy.</span></div>
+      <div class="variant-row"><i class="fas fa-circle" style="font-size:0.5rem;"></i><span class="variant-chip">Advanced RAG</span><span style="font-weight:400; color:#475569;">Query → Rewrite → Retrieve → Re-rank → Generate.</span></div>
+      <div class="variant-row"><i class="fas fa-circle" style="font-size:0.5rem;"></i><span class="variant-chip">Agentic RAG</span><span style="font-weight:400; color:#475569;">An AI agent decides if, when, and how many times to search.</span></div>
+    </div>
+
+    <!-- 9. Strengths/limits -->
+    <div class="section-title big fade-up"><i class="fas fa-scale-balanced"></i> Strengths and Limits<span class="title-line"></span></div>
+    <div class="comparison-grid fade-up" style="margin-top:0;">
+      <div class="comp-col"><h3><i class="fas fa-thumbs-up"></i> Strengths</h3><ul>
+        <li><i class="fas fa-check"></i> Fewer made-up facts</li>
+        <li><i class="fas fa-check"></i> Uses up-to-date knowledge</li>
+        <li><i class="fas fa-check"></i> Works well for specific domains</li>
+        <li><i class="fas fa-check"></i> Lets you trace an answer back to its source</li>
+        <li><i class="fas fa-check"></i> Can use a company's own private data</li>
+      </ul></div>
+      <div class="comp-col warn"><h3><i class="fas fa-thumbs-down"></i> Limits</h3><ul>
+        <li><i class="fas fa-times"></i> Bad retrieval means a bad answer</li>
+        <li><i class="fas fa-times"></i> Needs extra infrastructure (a vector database)</li>
+        <li><i class="fas fa-times"></i> Slower than a plain language model</li>
+        <li><i class="fas fa-times"></i> A limited context window can crowd out documents</li>
+      </ul></div>
+    </div>
+
+    <!-- 10. Myths -->
+    <div class="section-title big fade-up"><i class="fas fa-question-circle"></i> Six Things People Get Wrong<span class="title-line"></span></div>
+    <p class="fade-up" style="font-size:0.9rem; margin-bottom:0.8rem;">Tap each one to see the real answer.</p>
+    <div class="fade-up" id="mythAccordion">
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"RAG gives the model new knowledge."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>It gives new <em>context</em>, not new knowledge. The model's internal weights never change. With an empty document store, the model knows nothing extra.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"A bigger context window removes the need for a retriever."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>Cost still rises with every token, accuracy still drops when facts are buried, and most document stores are still far bigger than any window.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"Cosine similarity measures relevance."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>It measures how similar two pieces of text look in number form – not whether one truly answers the other. A question and its negation can look almost identical.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"Good retrieval means the answer will be faithful."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>The model can still ignore the passage, mix two passages into a false claim, or misquote it. Good retrieval is necessary – but not enough on its own.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"The retriever and generator are trained together."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>In most real systems, no – both are frozen, ready-made pieces linked only by application code.</div></div>
+      </div>
+      <div class="accordion-item">
+        <div class="accordion-header"><span><span class="myth-badge">MYTH</span>"Adding more passages can only help."</span><i class="fas fa-chevron-down chevron"></i></div>
+        <div class="accordion-body"><div class="accordion-body-inner"><span class="truth-badge">TRUTH</span><br>Accuracy rises with k, peaks, then falls. Extra passages bring distraction and push the useful one toward the middle – where the model pays the least attention.</div></div>
+      </div>
+    </div>
+
+    <!-- Key rule -->
+    <div class="section-title big fade-up"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+    <div class="fade-up takeaway">
+      <p>Whatever the Retriever fails to find is <strong>lost forever</strong> – the Generator cannot go back and look again on its own.
+      Everything the final answer could ever contain must already be sitting inside the top-k documents.
+      That is why so much of RAG design is really about making the Retriever's first pass as good as possible.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const observerOptions = { threshold:0.15, rootMargin:"0px 0px -50px 0px" };
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+}, observerOptions);
+document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+// progress bar
+window.addEventListener('scroll', () => {
+  const h = document.documentElement;
+  const scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+  document.getElementById('progressFill').style.width = scrolled + '%';
+});
+
+// pipeline notes
+document.querySelectorAll('#pipeline .pipe-box').forEach(box => {
+  box.addEventListener('click', () => {
+    const note = document.getElementById('pipeNote');
+    note.textContent = box.getAttribute('data-note');
+    note.classList.remove('show'); void note.offsetWidth; note.classList.add('show');
+  });
+});
+
+// tabs
+document.querySelectorAll('#retrieverTabs .tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#retrieverTabs .tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// accordions (both)
+document.querySelectorAll('.accordion-header').forEach(h => {
+  h.addEventListener('click', () => {
+    const item = h.parentElement;
+    const wasOpen = item.classList.contains('open');
+    item.parentElement.querySelectorAll('.accordion-item').forEach(i => i.classList.remove('open'));
+    if (!wasOpen) item.classList.add('open');
+  });
+});
+
+// flip cards
+document.querySelectorAll('.flip-card').forEach(card => {
+  card.addEventListener('click', () => card.classList.toggle('flipped'));
+});
+
+// workflow diagram
+const workflowData = [
+  { title:"Source Documents", receives:"Raw files – PDFs, web pages, reports – added to the system.", produces:"Clean raw documents, ready to be split into chunks.", fails:"Outdated, duplicated, or badly written documents poison every answer built on them later." },
+  { title:"Chunking", receives:"A finished document.", produces:"Passages small enough to embed and retrieve, usually 100–1000 tokens each.", fails:"A cut splits one fact across two chunks, or a chunk keeps too little context to make sense on its own." },
+  { title:"Embedding Model (Document Side)", receives:"Each individual chunk of text.", produces:"A vector of numbers that captures the chunk's meaning.", fails:"A model trained on the wrong kind of text – web text used for a legal corpus, for example – produces vectors that don't reflect real meaning." },
+  { title:"Vector Index", receives:"Every document embedding, all at once.", produces:"A searchable store that returns the nearest vectors in milliseconds.", fails:"Goes stale as documents change – rebuilding a large index costs real time and compute." },
+  { title:"User Question", receives:"A person's real question, typed as-is.", produces:"The starting query that drives the whole pipeline.", fails:"A vague or badly phrased question sends the wrong signal to every step downstream." },
+  { title:"Query Encoder", receives:"The raw user question.", produces:"A query vector, placed in the same space as the document embeddings.", fails:"Using a different embedding model than the documents means the vectors can't be compared meaningfully." },
+  { title:"Retriever / Search", receives:"The query vector (or its keywords).", produces:"A ranked list of the most relevant chunks.", fails:"Whatever it misses is lost forever – the generator has no way to go back and look again on its own." },
+  { title:"Re-ranker (Optional)", receives:"The retriever's shortlist of candidates.", produces:"A refined order, with the closest real matches placed first.", fails:"Adds latency, and a weak re-ranker can push a genuinely relevant passage further down the list." },
+  { title:"Context Assembly", receives:"The final set of passages, plus the question.", produces:"One assembled prompt, ready for the generator.", fails:"Poor ordering buries the useful passage in the middle of the prompt, where the model pays the least attention." },
+  { title:"Generator (the LLM)", receives:"The assembled prompt.", produces:"A token-by-token answer conditioned on the context.", fails:"Ignores the context, mixes it with memorised knowledge, or invents a citation." },
+  { title:"Post-processing", receives:"The generator's raw output.", produces:"The final formatted answer – citations attached, safety checks applied.", fails:"Skips a hallucination check, or drops the source links the user needed to verify the answer." }
+];
+document.querySelectorAll('.workflow-step').forEach(step => {
+  step.addEventListener('click', () => {
+    document.querySelectorAll('.workflow-step').forEach(s => s.classList.remove('active'));
+    step.classList.add('active');
+    const d = workflowData[parseInt(step.dataset.step)];
+    const detail = document.getElementById('workflowDetail');
+    detail.style.opacity = 0;
+    setTimeout(() => {
+      document.getElementById('wdTitle').textContent = d.title;
+      document.getElementById('wdReceives').textContent = d.receives;
+      document.getElementById('wdProduces').textContent = d.produces;
+      document.getElementById('wdFails').textContent = d.fails;
+      detail.style.opacity = 1;
+    }, 150);
+  });
+});
+
+// K slider
+const kData = [
+  {label:"k = 1",  precision:95, recall:20, noise:5,  text:"Very precise, but you'll miss most of the relevant facts."},
+  {label:"k = 3",  precision:80, recall:50, noise:20, text:"A common default – a reasonable balance of both."},
+  {label:"k = 5-10", precision:65, recall:75, noise:35, text:"Recommended for most real tasks – good coverage, manageable noise."},
+  {label:"k = 20", precision:40, recall:90, noise:60, text:"High recall, but the model now has to filter a lot of irrelevant text."},
+  {label:"k = 50+", precision:20, recall:92, noise:85, text:"Diminishing returns – mostly adds noise and can overflow the context window."}
+];
+const kSlider = document.getElementById('kSlider');
+function updateK(v){
+  const d = kData[v-1];
+  document.getElementById('kPrecision').textContent = d.precision + '%';
+  document.getElementById('kRecall').textContent = d.recall + '%';
+  document.getElementById('kNoise').textContent = d.noise + '%';
+  document.getElementById('kPrecisionBar').style.width = d.precision + '%';
+  document.getElementById('kRecallBar').style.width = d.recall + '%';
+  document.getElementById('kNoiseBar').style.width = d.noise + '%';
+  document.getElementById('kExplain').textContent = d.label + " – " + d.text;
+}
+kSlider.addEventListener('input', () => updateK(kSlider.value));
+updateK(kSlider.value);
+
+// latency bars animate once visible
+const latObserver = new IntersectionObserver((entries) => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      document.getElementById('retBar').style.width = '8%';
+      document.getElementById('genBar').style.width = '95%';
+    }
+  });
+}, {threshold:0.4});
+latObserver.observe(document.getElementById('retBar'));
+</script>
+
+</body>
+</html>

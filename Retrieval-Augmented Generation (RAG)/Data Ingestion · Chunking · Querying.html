@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chapter 10 – The RAG Pipeline</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+        font-family: 'Inter', sans-serif;
+        background: #f4f7fc;
+        color: #1e293b;
+        min-height: 100vh;
+        line-height: 1.6;
+    }
+
+    .presentation-card {
+        width: 100%;
+        background: #ffffff;
+        box-shadow: 0 4px 24px rgba(0, 20, 40, 0.06);
+        overflow: hidden;
+    }
+
+    /* ---------- HEADER ---------- */
+    .hero {
+        background: linear-gradient(145deg, #0b2a4a 0%, #1a4a6e 100%);
+        padding: 2rem 3rem;
+        color: #fff;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+    .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .hero .chapter-badge {
+        display: inline-block;
+        background: rgba(255,255,255,0.15);
+        backdrop-filter: blur(4px);
+        padding: 0.3rem 1.5rem;
+        border-radius: 100px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        letter-spacing: 0.5px;
+        border: 1px solid rgba(255,255,255,0.15);
+        margin-top: 0.5rem;
+    }
+    .hero p.sub { margin-top: 0.9rem; font-size: 0.95rem; color: rgba(255,255,255,0.75); }
+    .lesson-nav {
+        position: absolute; top: 50%; z-index: 2; display: flex; width: 52px; height: 52px;
+        align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.35);
+        border-radius: 50%; color: #fff; background: rgba(255,255,255,0.08); font-size: 1.35rem;
+        text-decoration: none; transform: translateY(-50%);
+        transition: background .2s ease, border-color .2s ease, transform .2s ease;
+    }
+    .lesson-nav.previous { left: 0.4rem; }
+    .lesson-nav.next { right: 0.4rem; }
+    .lesson-nav:hover, .lesson-nav:focus-visible {
+        border-color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+        transform: translateY(-50%) scale(1.05);
+    }
+    .lesson-nav:focus-visible { outline: 3px solid #8dc7ed; outline-offset: 3px; }
+
+    /* ---------- CONTENT ---------- */
+    .content { padding: 2.5rem 3rem 3rem; width: 100%; }
+
+    .section-title {
+        font-size: 1.35rem; font-weight: 700; margin-bottom: 1.2rem;
+        display: flex; align-items: center; gap: 0.75rem; color: #0b2a4a;
+    }
+    .section-title i { color: #1a4a6e; font-size: 1.4rem; width: 2rem; text-align: center; }
+    .title-line { flex: 1; height: 2px; background: linear-gradient(90deg, #dce5ef, transparent); margin-left: 0.5rem; }
+
+    /* ---------- ANIMATIONS ---------- */
+    .fade-up { opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.7s ease; }
+    .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+    .draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline {
+        stroke-dasharray: 1000; stroke-dashoffset: 1000; transition: stroke-dashoffset 1.5s ease-in-out;
+    }
+    .draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect,
+    .draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset: 0; }
+
+    /* ---------- CARDS & GRIDS ---------- */
+    .venn-container { display: flex; justify-content: center; margin: 1.5rem 0 2rem; }
+
+    .comparison-grid { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1.5rem 0 2rem; }
+    .comp-col { flex: 1; min-width: 260px; background: #f8faff; border-radius: 1rem; padding: 1.5rem; border: 1px solid #e9edf2; }
+    .comp-col h3 { font-weight: 700; color: #0b2a4a; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
+    .comp-col ul { list-style: none; padding: 0; }
+    .comp-col li { padding: 0.4rem 0; border-bottom: 1px solid #eceff5; display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.95rem; }
+    .comp-col li i { color: #1a4a6e; width: 1.2rem; text-align: center; }
+
+    .messy-card { background: #fef9f0; border: 1px solid #f0e0c0; border-radius: 1rem; padding: 1.8rem; margin: 1.5rem 0 2rem; position: relative; }
+    .messy-bubble { background: #ffffff; border-radius: 1.5rem 1.5rem 1.5rem 0.5rem; padding: 1.2rem 1.8rem; box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 560px; margin: 0 auto 1.5rem; font-size: 1.05rem; font-family: 'SF Mono', Consolas, monospace; position: relative; }
+    .annotation { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+    .annotation .tag { background: #fff; border: 1px solid #dce5ef; border-radius: 30px; padding: 0.2rem 1rem; font-size: 0.85rem; font-weight: 500; }
+
+    .amber-card { background: #fef9f0; border-left: 5px solid #d18b1c; border-radius: 0.8rem; padding: 1.5rem; margin: 1.5rem 0 2rem; }
+    .amber-card strong { color: #8a5a10; }
+
+    .warn-card { background: #fdf1f1; border-left: 5px solid #c0392b; border-radius: 0.8rem; padding: 1.5rem; margin: 1.5rem 0 2rem; }
+    .warn-card strong { color: #a9302a; }
+
+    .info-cards { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; }
+    .info-card { flex: 1; min-width: 220px; background: #f0f6fe; border-radius: 1rem; padding: 1.2rem; }
+    .info-card i { color: #1a4a6e; font-size: 1.4rem; }
+    .info-card h4 { margin: 0.5rem 0 0.3rem; color: #0b2a4a; }
+    .info-card p { font-size: 0.9rem; }
+
+    /* ---------- COMPACT STAGE CHIPS ---------- */
+    .stage-chips { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 1.5rem; }
+    .stage-chip {
+        display: flex; align-items: center; gap: 0.5rem;
+        padding: 0.4rem 0.9rem 0.4rem 0.4rem; border-radius: 100px;
+        background: #f8faff; border: 1px solid #e9edf2;
+        font-size: 0.85rem; font-weight: 600; color: #0b2a4a;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .stage-chip:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(11,42,74,0.08); }
+    .stage-chip .num {
+        width: 1.5rem; height: 1.5rem; border-radius: 50%; background: #0b2a4a; color: #fff;
+        font-size: 0.72rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .stage-chip.focus { background: #0b2a4a; border-color: #0b2a4a; color: #fff; }
+    .stage-chip.focus .num { background: #fff; color: #0b2a4a; }
+    .stage-chip.dim { opacity: 0.55; }
+
+    /* ---------- LIVE CLEANING DEMO ---------- */
+    .clean-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0 1.5rem; }
+    .clean-panel { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem 1.4rem; }
+    .clean-panel h4 { color: #0b2a4a; margin-bottom: 0.7rem; font-size: 0.95rem; }
+    .clean-rule-row { display: flex; gap: 0.6rem; align-items: flex-start; font-size: 0.86rem; margin: 0.55rem 0; cursor: pointer; color: #334155; }
+    .clean-rule-row input { margin-top: 3px; accent-color: #1a4a6e; cursor: pointer; }
+    .clean-stats { display: flex; gap: 0.7rem; margin-top: 1.1rem; }
+    .clean-stat { flex: 1; background: #fff; border: 1px solid #e9edf2; border-radius: 0.7rem; padding: 0.65rem; text-align: center; }
+    .clean-stat .n { font-size: 1.25rem; font-weight: 700; color: #0b2a4a; }
+    .clean-stat .l { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.4px; color: #64748b; margin-top: 0.1rem; }
+    .doc-box { background: #fff; border: 1px solid #e9edf2; border-radius: 0.8rem; padding: 1rem 1.2rem; font-family: 'SF Mono', Consolas, monospace; font-size: 0.78rem; white-space: pre-wrap; color: #1e293b; min-height: 210px; line-height: 1.6; }
+    @media (max-width: 768px) { .clean-grid { grid-template-columns: 1fr; } }
+
+    /* ---------- PHASE SUMMARY DIAGRAM ---------- */
+    .phase-flow { display: flex; align-items: stretch; gap: 0.4rem; justify-content: center; margin: 1.5rem 0 0.6rem; flex-wrap: wrap; }
+    .phase-card { flex: 1; min-width: 200px; max-width: 260px; border-radius: 1rem; padding: 1.2rem; border: 2px solid; }
+    .phase-card .ph-label { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; text-align: center; }
+    .phase-card .ph-title { font-weight: 700; font-size: 1.02rem; margin: 0.15rem 0 1rem; text-align: center; }
+    .phase-step { background: #fff; border: 1.5px solid; border-radius: 0.6rem; padding: 0.55rem 0.7rem; margin-bottom: 0.55rem; font-size: 0.82rem; font-weight: 600; text-align: center; }
+    .phase-step.final { color: #fff; }
+    .phase-arrow { display: flex; align-items: center; justify-content: center; padding: 0 0.2rem; font-size: 1.4rem; color: #94a3b8; flex-basis: 2rem; }
+    @media (max-width: 820px) {
+        .phase-flow { flex-direction: column; align-items: center; }
+        .phase-card { max-width: 320px; width: 100%; }
+        .phase-arrow { transform: rotate(90deg); }
+    }
+
+    /* ---------- DEDUPLICATION DEMO ---------- */
+    .dedup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1rem 0 1.5rem; }
+    .dedup-panel { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem 1.4rem; }
+    .dedup-panel h4 { color: #0b2a4a; margin-bottom: 0.6rem; font-size: 0.95rem; }
+    .dedup-panel label.field-label { display: block; font-size: 0.8rem; font-weight: 600; color: #1a4a6e; margin: 0.8rem 0 0.3rem; }
+    .dedup-panel textarea {
+        width: 100%; font-family: 'Inter', sans-serif; font-size: 0.85rem; padding: 0.7rem 0.9rem;
+        border: 1px solid #dce5ef; border-radius: 0.6rem; resize: vertical; color: #1e293b;
+    }
+    .dedup-panel textarea:focus { outline: none; border-color: #1a4a6e; }
+    .dedup-slider-row { display: flex; align-items: center; gap: 0.8rem; margin-top: 1rem; font-size: 0.85rem; color: #334155; }
+    .dedup-slider-row input[type="range"] { flex: 1; accent-color: #1a4a6e; }
+    .dedup-slider-row .val { font-weight: 700; color: #0b2a4a; min-width: 2.4rem; text-align: right; }
+
+    .bar-row { display: flex; align-items: center; gap: 0.8rem; }
+    .bar-row .lab { font-size: 0.85rem; font-weight: 600; color: #0b2a4a; width: 4.5rem; flex-shrink: 0; }
+    .bar-track { flex: 1; height: 10px; background: #e9edf2; border-radius: 100px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 100px; transition: width 0.3s ease, background 0.3s ease; }
+    .bar-row .num { font-weight: 700; color: #0b2a4a; width: 2.6rem; text-align: right; font-size: 0.9rem; }
+
+    .kv-row { display: flex; justify-content: space-between; font-size: 0.85rem; padding: 0.5rem 0; border-bottom: 1px solid #eceff5; color: #475569; }
+    .kv-row b { color: #0b2a4a; }
+
+    .ok-card { background: #eef6ef; border-left: 5px solid #1a7a4a; border-radius: 0.8rem; padding: 1rem 1.2rem; font-size: 0.88rem; color: #205c34; }
+    .ok-card strong { color: #1a7a4a; }
+
+    @media (max-width: 768px) { .dedup-grid { grid-template-columns: 1fr; } }
+
+    /* ---------- TOGGLE (two clocks) ---------- */
+    .toggle-group { display: inline-flex; background: #eef2f8; border-radius: 100px; padding: 0.3rem; margin: 0.5rem 0 1.5rem; gap: 0.3rem; }
+    .toggle-btn { border: none; background: transparent; padding: 0.55rem 1.3rem; border-radius: 100px; font-family: 'Inter', sans-serif; font-weight: 600; font-size: 0.9rem; color: #1a4a6e; cursor: pointer; transition: all 0.25s ease; }
+    .toggle-btn.active { background: #0b2a4a; color: #fff; box-shadow: 0 3px 10px rgba(11,42,74,0.25); }
+
+    .stage-panel { display: none; }
+    .stage-panel.active { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.2rem; margin-bottom: 1rem; }
+    .stage-card { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.2rem; transition: transform 0.2s ease, box-shadow 0.2s ease; }
+    .stage-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(11,42,74,0.08); }
+    .stage-card .stage-icon { width: 2.4rem; height: 2.4rem; border-radius: 0.7rem; background: #0b2a4a; color: #fff; display: flex; align-items: center; justify-content: center; margin-bottom: 0.7rem; font-size: 1.05rem; }
+    .stage-card h4 { color: #0b2a4a; margin-bottom: 0.5rem; font-size: 1rem; }
+    .stage-card .row { font-size: 0.82rem; color: #475569; margin-bottom: 0.35rem; }
+    .stage-card .row b { color: #1a4a6e; }
+
+    /* ---------- STRATEGY ACCORDION ---------- */
+    .strategy-card { border: 1px solid #e9edf2; border-radius: 1rem; margin-bottom: 0.9rem; overflow: hidden; background: #fff; }
+    .strategy-head { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.4rem; cursor: pointer; background: #f8faff; transition: background 0.2s ease; }
+    .strategy-head:hover { background: #eef4fc; }
+    .strategy-head .left { display: flex; align-items: center; gap: 0.8rem; font-weight: 600; color: #0b2a4a; }
+    .strategy-head .left i.fa-icon { color: #1a4a6e; width: 1.5rem; text-align: center; }
+    .strategy-head .chev { transition: transform 0.3s ease; color: #1a4a6e; }
+    .strategy-card.open .chev { transform: rotate(180deg); }
+    .strategy-body { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+    .strategy-card.open .strategy-body { max-height: 260px; }
+    .strategy-body-inner { padding: 0 1.4rem 1.2rem; display: flex; gap: 1.5rem; flex-wrap: wrap; font-size: 0.9rem; }
+    .strategy-body-inner .example { flex: 1; min-width: 200px; color: #475569; }
+    .strategy-body-inner .pros-cons { flex: 1; min-width: 200px; }
+    .strategy-body-inner .pros-cons div { margin-bottom: 0.4rem; }
+    .strategy-body-inner .pros-cons i { width: 1.1rem; }
+    .strategy-body-inner .good { color: #1a7a4a; }
+    .strategy-body-inner .bad { color: #b03a2e; }
+
+    /* ---------- FLIP CARDS ---------- */
+    .flip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.4rem; margin: 1.5rem 0 1rem; }
+    .flip-card { perspective: 1200px; height: 190px; cursor: pointer; }
+    .flip-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+    .flip-card.flipped .flip-inner { transform: rotateY(180deg); }
+    .flip-front, .flip-back { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; border-radius: 1rem; padding: 1.2rem; display: flex; flex-direction: column; justify-content: center; }
+    .flip-front { background: #0b2a4a; color: #fff; }
+    .flip-front .tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #9fc0dd; margin-bottom: 0.5rem; }
+    .flip-front p { font-weight: 600; font-size: 1rem; }
+    .flip-front .hint { margin-top: auto; font-size: 0.75rem; color: #9fc0dd; }
+    .flip-back { background: #eef6ef; border: 1px solid #cfe8d3; transform: rotateY(180deg); }
+    .flip-back .tag { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 1px; color: #1a7a4a; margin-bottom: 0.5rem; }
+    .flip-back p { font-size: 0.85rem; color: #205c34; }
+
+    /* ---------- TABLE ---------- */
+    .info-table { width: 100%; border-collapse: collapse; margin: 1rem 0 1.5rem; font-size: 0.9rem; }
+    .info-table th { background: #0b2a4a; color: #fff; text-align: left; padding: 0.7rem 1rem; }
+    .info-table td { padding: 0.65rem 1rem; border-bottom: 1px solid #eceff5; }
+    .info-table tr:nth-child(even) td { background: #f8faff; }
+
+    /* ---------- MISC ---------- */
+    .pipeline-flow { display: flex; flex-direction: column; align-items: center; gap: 0; margin: 1.5rem 0; }
+    .flow-box { background: #f0f6fe; border: 1.5px solid #1a4a6e; color: #0b2a4a; font-weight: 600; padding: 0.6rem 1.4rem; border-radius: 0.7rem; font-size: 0.92rem; text-align: center; }
+    .flow-box.accent { background: #0b2a4a; color: #fff; border-color: #0b2a4a; }
+    .flow-arrow { font-size: 1rem; color: #1a4a6e; padding: 0.15rem 0; }
+
+    .code-box { background: #0b2a4a; color: #d7e8f7; font-family: 'SF Mono', Consolas, monospace; font-size: 0.85rem; padding: 1.2rem 1.5rem; border-radius: 0.8rem; margin: 1rem 0; overflow-x: auto; line-height: 1.7; }
+    .code-box .muted { color: #7fa8c9; }
+
+    .example-pair { display: flex; gap: 1.5rem; flex-wrap: wrap; margin: 1rem 0 1.5rem; }
+    .example-pair .ex-col { flex: 1; min-width: 240px; border-radius: 0.8rem; padding: 1rem 1.3rem; font-size: 0.88rem; }
+    .ex-col.before { background: #fdf1f1; border: 1px solid #f3d2d0; }
+    .ex-col.after { background: #eef6ef; border: 1px solid #cfe8d3; }
+    .ex-col h5 { margin-bottom: 0.5rem; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.5px; }
+    .ex-col.before h5 { color: #a9302a; }
+    .ex-col.after h5 { color: #1a7a4a; }
+
+    /* ---------- RESPONSIVE ---------- */
+    @media (max-width: 768px) {
+        .hero { padding: 1.8rem 1.5rem; }
+        .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+        .content { padding: 1.8rem 1.5rem; }
+        .strategy-body-inner { flex-direction: column; }
+    }
+</style>
+</head>
+<body>
+<div class="presentation-card">
+
+    <header class="hero">
+        <a class="lesson-nav previous" href="Text_Embeddings_and_Vector_Databases.html" aria-label="Previous lesson" title="Previous lesson">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </a>
+        <a class="lesson-nav next" href="Advanced_RAG_Techniques.html" aria-label="Next lesson" title="Next lesson">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </a>
+        <h1>Data Ingestion · Chunking · Querying</h1>
+        <div class="chapter-badge">Garbage in, garbage out: master the pipeline, master the answer.</div>
+    </header>
+
+    <div class="content">
+
+        <!-- 1. What is RAG -->
+        <div class="section-title fade-up"><i class="fas fa-link"></i> What Is RAG? <span class="title-line"></span></div>
+        <div class="fade-up">
+            <p style="margin-bottom:1.2rem;">
+                <strong>Retrieval-Augmented Generation (RAG)</strong> mixes two things: a search engine and a language model.
+                Instead of only trusting what the model memorized during training, RAG first <strong>looks up</strong> real information,
+                then writes the answer using what it found.
+            </p>
+        </div>
+
+        <div class="venn-container fade-up">
+            <svg class="draw-svg" width="440" height="260" viewBox="0 0 440 260" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <linearGradient id="ragLeft" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#eaf2fb"/>
+                        <stop offset="100%" stop-color="#c3dcef"/>
+                    </linearGradient>
+                    <linearGradient id="ragRight" x1="1" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#dfeaf6"/>
+                        <stop offset="100%" stop-color="#aecbe4"/>
+                    </linearGradient>
+                    <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+                        <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0b2a4a" flood-opacity="0.15"/>
+                    </filter>
+                </defs>
+
+                <circle cx="160" cy="130" r="90" fill="url(#ragLeft)" stroke="#1a4a6e" stroke-width="2.5" filter="url(#softShadow)"/>
+                <circle cx="280" cy="130" r="90" fill="url(#ragRight)" stroke="#0b2a4a" stroke-width="2.5" filter="url(#softShadow)"/>
+
+                <foreignObject x="113" y="42" width="34" height="34">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="width:34px;height:34px;border-radius:50%;background:#1a4a6e;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(11,42,74,0.3);">
+                        <i class="fas fa-magnifying-glass" style="color:#fff;font-size:14px;"></i>
+                    </div>
+                </foreignObject>
+                <foreignObject x="293" y="42" width="34" height="34">
+                    <div xmlns="http://www.w3.org/1999/xhtml" style="width:34px;height:34px;border-radius:50%;background:#0b2a4a;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(11,42,74,0.3);">
+                        <i class="fas fa-pen-nib" style="color:#fff;font-size:13px;"></i>
+                    </div>
+                </foreignObject>
+
+                <text x="130" y="102" font-size="15" fill="#0b2a4a" font-weight="700" text-anchor="middle">Retrieval</text>
+                <text x="130" y="120" font-size="11" fill="#475569" text-anchor="middle">Find the facts</text>
+
+                <text x="310" y="102" font-size="15" fill="#0b2a4a" font-weight="700" text-anchor="middle">Generation</text>
+                <text x="310" y="120" font-size="11" fill="#475569" text-anchor="middle">Write the answer</text>
+
+                <rect x="184" y="114" width="72" height="32" rx="16" fill="#0b2a4a" filter="url(#softShadow)"/>
+                <text x="220" y="135" font-size="14" fill="#fff" font-weight="700" text-anchor="middle">RAG</text>
+            </svg>
+        </div>
+
+        <div class="amber-card fade-up">
+            <strong>Rule #1:</strong> A RAG system is only as good as its retrieval step. Even the smartest LLM writes a bad
+            answer if it never finds the right information first.
+        </div>
+
+        <!-- 1b. The 9 stages -->
+        <div class="section-title fade-up"><i class="fas fa-list-ol"></i> The Full Pipeline, Stage by Stage <span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:0.3rem;">The RAG pipeline generally has nine stages – the highlighted ones are what this course covers:</p>
+
+        <div class="stage-chips fade-up">
+            <div class="stage-chip focus"><span class="num">1</span> Data Ingestion</div>
+            <div class="stage-chip dim"><span class="num">2</span> Document Processing</div>
+            <div class="stage-chip focus"><span class="num">3</span> Chunking</div>
+            <div class="stage-chip dim"><span class="num">4</span> Embedding Generation</div>
+            <div class="stage-chip dim"><span class="num">5</span> Vector Storage</div>
+            <div class="stage-chip focus"><span class="num">6</span> Query Processing</div>
+            <div class="stage-chip dim"><span class="num">7</span> Retrieval</div>
+            <div class="stage-chip dim"><span class="num">8</span> Context Augmentation</div>
+            <div class="stage-chip dim"><span class="num">9</span> Answer Generation</div>
+        </div>
+
+        <!-- 2. Two clocks -->
+        <div class="section-title fade-up"><i class="fas fa-clock"></i> Two Clocks: Prepare vs Answer <span class="title-line"></span></div>
+        <div class="fade-up">
+            <p style="margin-bottom:1rem;">
+                The pipeline has 9 steps that split into two groups. The first group runs quietly, once, before anyone asks
+                anything. The second group runs every single time a user sends a question – and it has to be fast.
+                Tap a tab to see each group.
+            </p>
+        </div>
+
+        <div class="fade-up">
+            <div class="toggle-group">
+                <button class="toggle-btn active" onclick="showClock('offline', this)"><i class="fas fa-box-archive"></i> Offline · Prepare</button>
+                <button class="toggle-btn" onclick="showClock('online', this)"><i class="fas fa-bolt"></i> Online · Answer</button>
+            </div>
+        </div>
+
+        <div id="offline-panel" class="stage-panel active fade-up" data-clock="offline">
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-plug"></i></div>
+                <h4>1 · Connect &amp; Load</h4>
+                <div class="row">Files, databases, APIs <b>→</b> raw text</div>
+                <div class="row"><b>Tune:</b> connector coverage</div>
+                <div class="row"><b>Breaks when:</b> a format is skipped or unsupported</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-broom"></i></div>
+                <h4>2 · Extract &amp; Clean</h4>
+                <div class="row">Raw text <b>→</b> normalized text + metadata</div>
+                <div class="row"><b>Tune:</b> parser quality, OCR</div>
+                <div class="row"><b>Breaks when:</b> tables and layout get silently garbled</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-scissors"></i></div>
+                <h4>3 · Chunk</h4>
+                <div class="row">Documents <b>→</b> small retrieval pieces</div>
+                <div class="row"><b>Tune:</b> chunk size, strategy, overlap</div>
+                <div class="row"><b>Breaks when:</b> a fact gets cut in half at the edge</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-vector-square"></i></div>
+                <h4>4 · Embed</h4>
+                <div class="row">Chunks <b>→</b> vectors (lists of numbers)</div>
+                <div class="row"><b>Tune:</b> which embedding model</div>
+                <div class="row"><b>Breaks when:</b> the model doesn't fit your domain</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-layer-group"></i></div>
+                <h4>5 · Index</h4>
+                <div class="row">Vectors + metadata <b>→</b> searchable store</div>
+                <div class="row"><b>Tune:</b> index structure (HNSW, IVF)</div>
+                <div class="row"><b>Breaks when:</b> recall drops as data grows</div>
+            </div>
+        </div>
+
+        <div id="online-panel" class="stage-panel fade-up" data-clock="online">
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-arrows-rotate"></i></div>
+                <h4>6 · Query Transform</h4>
+                <div class="row">User question <b>→</b> search-ready query</div>
+                <div class="row"><b>Tune:</b> rewriting, expansion</div>
+                <div class="row"><b>Breaks when:</b> the query is vague or too short</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-magnifying-glass"></i></div>
+                <h4>7 · Retrieve</h4>
+                <div class="row">Query vector <b>→</b> top-k chunks</div>
+                <div class="row"><b>Tune:</b> k, similarity metric, filters</div>
+                <div class="row"><b>Breaks when:</b> k is wrong – too little or too much context</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-list-check"></i></div>
+                <h4>8 · Prompt Assembly</h4>
+                <div class="row">Chunks + question <b>→</b> final prompt</div>
+                <div class="row"><b>Tune:</b> order, token budget, instructions</div>
+                <div class="row"><b>Breaks when:</b> a key fact is lost in the middle</div>
+            </div>
+            <div class="stage-card">
+                <div class="stage-icon"><i class="fas fa-wand-magic-sparkles"></i></div>
+                <h4>9 · Generate</h4>
+                <div class="row">Prompt <b>→</b> grounded answer</div>
+                <div class="row"><b>Tune:</b> grounding instructions</div>
+                <div class="row"><b>Breaks when:</b> the model guesses beyond what it retrieved</div>
+            </div>
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.8rem 0 0.8rem;"><i class="fas fa-face-smile"></i> What Each Clock Feels Like</h3>
+
+        <div id="offline-cards" class="stage-panel active fade-up" data-clock="offline">
+            <div class="info-card"><h4>Runs once, for every document</h4><p>Load → clean → chunk → embed → index. Hours are fine. A nightly job is fine.</p></div>
+            <div class="info-card"><h4>Failures are recoverable</h4><p>A file that fails to parse can be retried, logged, and fixed by a human. Nobody is waiting.</p></div>
+            <div class="info-card"><h4>Do the expensive thinking here</h4><p>Summaries, keywords, generated questions, entity tags – computed once, reused by every future query.</p></div>
+            <div class="info-card"><h4>Changing it is expensive</h4><p>A new chunk size or embedding model means re-processing the whole corpus.</p></div>
+        </div>
+
+        <div id="online-cards" class="stage-panel fade-up" data-clock="online">
+            <div class="info-card"><h4>Runs on every question</h4><p>Embed the query → search → re-rank → assemble → generate. Budget: under a second before the first word appears.</p></div>
+            <div class="info-card"><h4>Failures are visible</h4><p>A timeout is a blank screen. Retries must be fast, and there must be a fallback answer.</p></div>
+            <div class="info-card"><h4>Keep it thin</h4><p>Search, sort, cut. Any computation that doesn't depend on the question is in the wrong clock.</p></div>
+            <div class="info-card"><h4>Changing it is cheap</h4><p>k, filters, prompt, and ordering are code, not data – improve them without touching the index.</p></div>
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.8rem 0 0.8rem;"><i class="fas fa-scale-balanced"></i> The Same Corpus, Two Budgets</h3>
+        <table class="info-table fade-up">
+            <tr><th>Question</th><th>Offline (indexing)</th><th>Online (querying)</th></tr>
+            <tr><td>How often does it run?</td><td>Once per document, plus updates</td><td>Once per user question</td></tr>
+            <tr><td>Time budget</td><td>Minutes to hours</td><td>50–800 ms before generation starts</td></tr>
+            <tr><td>Who waits?</td><td>Nobody</td><td>The user, watching a blank screen</td></tr>
+            <tr><td>Cost driver</td><td>Number of chunks × embedding price</td><td>Number of queries × (search + LLM tokens)</td></tr>
+            <tr><td>Typical mistakes</td><td>Bad parsing, bad chunks, missing metadata</td><td>Too many results, bloated prompts, no filters</td></tr>
+            <tr><td>Can you fix it later?</td><td>Yes, but you must re-index everything</td><td>Yes, instantly – it's just code</td></tr>
+        </table>
+
+        <div class="amber-card fade-up">
+            <strong>Practical rule.</strong> Anything that does not depend on the question belongs offline: parsing, cleaning,
+            chunking, embedding, summarizing, extracting metadata – even pre-computing likely questions for each chunk.
+            The online path should only <em>search, sort, and assemble</em>.
+        </div>
+
+        <!-- 3. Data Ingestion -->
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-download"></i> Data Ingestion <span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Data ingestion is how raw files get collected, cleaned, and turned into something the system can search later.
+            It is the very first stage, so its quality decides how good every later answer can be.</p>
+        </div>
+
+        <div class="warn-card fade-up">
+            <strong>Garbage In → Garbage Out.</strong> Outdated files, duplicates, missing metadata, and broken formatting all
+            lead to the same place: wrong, incomplete, or made-up answers from the LLM.
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.2rem 0 0.8rem;"><i class="fas fa-shapes"></i> Where the Data Comes From</h3>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-table"></i> Structured Data</h3>
+                <ul>
+                    <li><i class="fas fa-database"></i> SQL databases</li>
+                    <li><i class="fas fa-file-excel"></i> Spreadsheets</li>
+                    <li><i class="fas fa-file-csv"></i> CSV files</li>
+                    <li><i class="fas fa-warehouse"></i> Data warehouses</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-file-lines"></i> Unstructured Data</h3>
+                <ul>
+                    <li><i class="fas fa-file-pdf"></i> PDFs, Word docs</li>
+                    <li><i class="fas fa-envelope"></i> Emails, tickets</li>
+                    <li><i class="fas fa-book"></i> Papers &amp; books</li>
+                    <li><i class="fas fa-globe"></i> Websites &amp; wikis</li>
+                </ul>
+            </div>
+        </div>
+        <p class="fade-up" style="color:#475569; font-style:italic; margin-bottom:1.5rem;">Most real-world RAG systems mainly deal with unstructured documents.</p>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.2rem 0 0.8rem;"><i class="fas fa-repeat"></i> How Often to Collect</h3>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-moon"></i> Batch Ingestion</h3>
+                <p style="font-size:0.9rem; margin-bottom:0.7rem;">Documents are gathered on a schedule – nightly or weekly.</p>
+                <ul>
+                    <li><i class="fas fa-check"></i> Simple, cheap to run</li>
+                    <li><i class="fas fa-xmark"></i> Data can go stale</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-bolt"></i> Real-Time Ingestion</h3>
+                <p style="font-size:0.9rem; margin-bottom:0.7rem;">New documents are indexed the moment they appear – news, tickets, posts.</p>
+                <ul>
+                    <li><i class="fas fa-check"></i> Always fresh</li>
+                    <li><i class="fas fa-xmark"></i> Needs more infrastructure</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-broom"></i> Cleaning: Remove What Repeats, Keep What Informs <span class="title-line"></span></div>
+        <p class="fade-up">Raw extracted text is full of noise that shows up on every single page – headers, footers, page
+        numbers, cookie banners, navigation menus. That noise costs money (you embed and store it), and it hurts search
+        quality (two unrelated chunks look alike just because they share the same footer).</p>
+        <p class="fade-up" style="color:#475569; font-size:0.9rem; margin-bottom:0.3rem;">Switch the rules on and off below – the result and the stats update live.</p>
+
+        <div class="clean-grid fade-up">
+            <div class="clean-panel">
+                <h4><i class="fas fa-sliders"></i> Cleaning rules</h4>
+                <div id="clean-rules"></div>
+                <div class="clean-stats">
+                    <div class="clean-stat"><div class="n" id="clean-chars">0</div><div class="l">characters</div></div>
+                    <div class="clean-stat"><div class="n" id="clean-drop">0%</div><div class="l">removed</div></div>
+                    <div class="clean-stat"><div class="n" id="clean-tok">0</div><div class="l">est. tokens</div></div>
+                </div>
+            </div>
+            <div class="clean-panel">
+                <h4><i class="fas fa-file-lines"></i> Result</h4>
+                <div class="doc-box" id="clean-out"></div>
+            </div>
+        </div>
+
+        <div class="warn-card fade-up">
+            <strong>Do not over-clean.</strong> Lower-casing, stop-word removal, and stemming used to be essential for
+            keyword search. For today's dense embeddings they are <strong>harmful</strong>: the encoders are trained on
+            natural text, and stripping punctuation, case, and small words moves your chunk further from the question it
+            should match. Clean the layout – leave the language alone.
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.5rem 0 0.8rem;"><i class="fas fa-shield-halved"></i> Normalization That Is Always Safe</h3>
+        <div class="info-cards fade-up">
+            <div class="info-card"><i class="fas fa-language"></i><h4>Unicode</h4><p>Normalize to NFC and replace curly quotes so the same word is always one token.</p></div>
+            <div class="info-card"><i class="fas fa-link"></i><h4>De-hyphenation</h4><p>Rejoin words split across line breaks: <code>retrie-val</code> → <code>retrieval</code>.</p></div>
+            <div class="info-card"><i class="fas fa-align-justify"></i><h4>Whitespace</h4><p>Collapse repeated spaces and blank lines, but keep paragraph breaks – they're great split points.</p></div>
+            <div class="info-card"><i class="fas fa-wrench"></i><h4>Encoding fixes</h4><p>Repair mojibake (garbled accented letters) – common in French and Arabic text.</p></div>
+        </div>
+
+        <div class="section-title fade-up" style="margin-top:2.2rem;"><i class="fas fa-clone"></i> The Same Paragraph, Stored Eleven Times <span class="title-line"></span></div>
+        <p class="fade-up">Real document sets are full of near-duplicates: a policy copied into five slide decks, a
+        contract with a "v2" that changed one clause, an email thread quoting itself. Duplicates waste your top-k slots –
+        the retriever hands back five copies of the same fact instead of five different ones.</p>
+
+        <div class="dedup-grid fade-up">
+            <div class="dedup-panel">
+                <h4><i class="fas fa-magnifying-glass-chart"></i> Near-duplicate detector</h4>
+                <p style="font-size:0.85rem; color:#475569;">Both texts are cut into overlapping word-triples (shingles).
+                Similarity = shared shingles ÷ all shingles – this is called the <b>Jaccard</b> score.</p>
+                <label class="field-label" for="dupA">Chunk A</label>
+                <textarea id="dupA" rows="3">Employees may carry over up to five days of unused annual leave into the following year.</textarea>
+                <label class="field-label" for="dupB">Chunk B</label>
+                <textarea id="dupB" rows="3">Employees may carry over up to five days of unused annual leave into the next calendar year.</textarea>
+                <div class="dedup-slider-row">
+                    <label for="dupT" style="font-weight:600; color:#1a4a6e;">Drop threshold</label>
+                    <input type="range" id="dupT" min="10" max="95" value="70" step="5">
+                    <span class="val" id="dupTv">0.70</span>
+                </div>
+            </div>
+            <div class="dedup-panel">
+                <h4><i class="fas fa-gavel"></i> Verdict</h4>
+                <div class="bar-row">
+                    <div class="lab">Jaccard</div>
+                    <div class="bar-track"><div class="bar-fill" id="dupBar" style="width:0"></div></div>
+                    <div class="num" id="dupNum">0.00</div>
+                </div>
+                <div id="dupVerdict" style="margin-top:1rem;"></div>
+                <div class="kv-row"><span>Shingles in A</span><b id="dupSA">0</b></div>
+                <div class="kv-row"><span>Shingles in B</span><b id="dupSB">0</b></div>
+                <div class="kv-row"><span>Shared</span><b id="dupSh">0</b></div>
+            </div>
+        </div>
+
+        <div class="info-cards fade-up">
+            <div class="info-card"><i class="fas fa-hashtag"></i><h4>Exact duplicates</h4><p>Hash the normalized text (SHA-256). Same hash → keep one, and store every source on the surviving chunk.</p></div>
+            <div class="info-card"><i class="fas fa-layer-group"></i><h4>Near duplicates</h4><p>MinHash + LSH gives Jaccard similarity over millions of chunks without comparing every pair. ~0.8–0.9 is a common threshold.</p></div>
+            <div class="info-card"><i class="fas fa-brain"></i><h4>Semantic duplicates</h4><p>Different words, same fact. Only embeddings catch these – usually handled at query time, not at ingestion.</p></div>
+        </div>
+
+        <div class="amber-card fade-up">
+            <strong>Idempotency:</strong> <code>hash(content) → skip if exists</code>. Re-running ingestion on the same
+            document should never create a second copy – this one rule prevents duplication on every re-index.
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.2rem 0 0.8rem;"><i class="fas fa-tags"></i> Metadata: Extra Facts About Each Document</h3>
+        <div class="code-box fade-up">
+{<br>
+&nbsp;&nbsp;"title": "Introduction to NLP",<br>
+&nbsp;&nbsp;"author": "Dr. Smith",<br>
+&nbsp;&nbsp;"year": 2025,<br>
+&nbsp;&nbsp;"department": "Computer Science"<br>
+}<br>
+<span class="muted">// later lets you filter: "only documents published after 2024"</span>
+        </div>
+        <div class="info-cards fade-up">
+            <div class="info-card"><i class="fas fa-file-signature"></i><h4>Document-level</h4><p>Source, author, date, version, language</p></div>
+            <div class="info-card"><i class="fas fa-sitemap"></i><h4>Structural</h4><p>Headings, hierarchy, page number, chapter</p></div>
+            <div class="info-card"><i class="fas fa-user-tag"></i><h4>Content</h4><p>Named entities, keywords, topics</p></div>
+            <div class="info-card"><i class="fas fa-microchip"></i><h4>Technical</h4><p>Parser version, confidence, timestamp</p></div>
+        </div>
+
+        <div class="warn-card fade-up">
+            <strong>Watch out – dynamic pages.</strong> Many websites load their real content with JavaScript. A plain HTTP
+            request only grabs an empty shell. Use a headless browser (Playwright, Selenium) instead, and always respect
+            <code>robots.txt</code> and rate limits.
+        </div>
+        <div class="warn-card fade-up">
+            <strong>Don't ingest the wrapper.</strong> Headers, navigation menus, and legal boilerplate repeat on every page.
+            If you keep them, they dominate the embeddings and make unrelated chunks look similar.
+        </div>
+
+        <!-- 4. Chunking -->
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-scissors"></i> Document Chunking <span class="title-line"></span></div>
+        <div class="fade-up">
+            <p>Chunking cuts large documents into smaller pieces so each one can be searched on its own. A language model
+            cannot handle a whole book as one unit – and it shouldn't have to.</p>
+        </div>
+
+        <div class="ambiguity-visual fade-up" style="display:flex; justify-content:center; gap:2rem; flex-wrap:wrap; margin:1.5rem 0;">
+            <svg width="260" height="150" viewBox="0 0 260 150" class="draw-svg">
+                <text x="10" y="20" font-size="11" fill="#0b2a4a" font-weight="600">Without chunking</text>
+                <rect x="30" y="40" width="200" height="70" rx="10" fill="rgba(11,42,74,0.08)" stroke="#0b2a4a" stroke-width="2"/>
+                <text x="70" y="80" font-size="12" fill="#0b2a4a" font-weight="600">Whole 300-page book</text>
+                <text x="55" y="135" font-size="10" fill="#b03a2e">one blurry vector</text>
+            </svg>
+            <svg width="260" height="150" viewBox="0 0 260 150" class="draw-svg">
+                <text x="10" y="20" font-size="11" fill="#0b2a4a" font-weight="600">With chunking</text>
+                <rect x="15" y="40" width="52" height="60" rx="6" fill="rgba(26,74,110,0.1)" stroke="#1a4a6e" stroke-width="2"/>
+                <rect x="72" y="40" width="52" height="60" rx="6" fill="rgba(26,74,110,0.1)" stroke="#1a4a6e" stroke-width="2"/>
+                <rect x="129" y="40" width="52" height="60" rx="6" fill="rgba(26,74,110,0.1)" stroke="#1a4a6e" stroke-width="2"/>
+                <rect x="186" y="40" width="52" height="60" rx="6" fill="rgba(26,74,110,0.1)" stroke="#1a4a6e" stroke-width="2"/>
+                <text x="20" y="70" font-size="9" fill="#0b2a4a">Ch.1</text>
+                <text x="78" y="70" font-size="9" fill="#0b2a4a">Ch.2</text>
+                <text x="135" y="70" font-size="9" fill="#0b2a4a">Ch.3</text>
+                <text x="192" y="70" font-size="9" fill="#0b2a4a">Ch.4</text>
+                <text x="60" y="135" font-size="10" fill="#1a7a4a">one sharp vector each</text>
+            </svg>
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.2rem 0 0.8rem;"><i class="fas fa-layer-group"></i> Five Ways to Cut Text – Tap to Compare</h3>
+
+        <div class="fade-up" id="strategy-list">
+            <div class="strategy-card open">
+                <div class="strategy-head" onclick="toggleStrategy(this.parentElement)">
+                    <div class="left"><i class="fas fa-ruler fa-icon"></i> Fixed-Size – e.g. 500 words per chunk</div>
+                    <i class="fas fa-chevron-down chev"></i>
+                </div>
+                <div class="strategy-body">
+                    <div class="strategy-body-inner">
+                        <div class="example">Chunk 1 = words 1–500, Chunk 2 = words 501–1000, and so on.</div>
+                        <div class="pros-cons">
+                            <div class="good"><i class="fas fa-check"></i> Easy and fast</div>
+                            <div class="bad"><i class="fas fa-xmark"></i> Can slice a sentence in half</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="strategy-card">
+                <div class="strategy-head" onclick="toggleStrategy(this.parentElement)">
+                    <div class="left"><i class="fas fa-font fa-icon"></i> Character-Based – e.g. 1000 characters</div>
+                    <i class="fas fa-chevron-down chev"></i>
+                </div>
+                <div class="strategy-body">
+                    <div class="strategy-body-inner">
+                        <div class="example">Splits purely by character count. Used as the default in many frameworks.</div>
+                        <div class="pros-cons">
+                            <div class="good"><i class="fas fa-check"></i> Predictable size</div>
+                            <div class="bad"><i class="fas fa-xmark"></i> Ignores meaning completely</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="strategy-card">
+                <div class="strategy-head" onclick="toggleStrategy(this.parentElement)">
+                    <div class="left"><i class="fas fa-align-left fa-icon"></i> Sentence-Based</div>
+                    <i class="fas fa-chevron-down chev"></i>
+                </div>
+                <div class="strategy-body">
+                    <div class="strategy-body-inner">
+                        <div class="example">Splits at sentence boundaries: Sentence 1 | Sentence 2 | Sentence 3.</div>
+                        <div class="pros-cons">
+                            <div class="good"><i class="fas fa-check"></i> Keeps meaning intact</div>
+                            <div class="bad"><i class="fas fa-xmark"></i> Chunk sizes vary a lot</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="strategy-card">
+                <div class="strategy-head" onclick="toggleStrategy(this.parentElement)">
+                    <div class="left"><i class="fas fa-paragraph fa-icon"></i> Paragraph-Based</div>
+                    <i class="fas fa-chevron-down chev"></i>
+                </div>
+                <div class="strategy-body">
+                    <div class="strategy-body-inner">
+                        <div class="example">One paragraph becomes one chunk. Paragraph A → Chunk A, Paragraph B → Chunk B.</div>
+                        <div class="pros-cons">
+                            <div class="good"><i class="fas fa-check"></i> Usually well-grouped by topic</div>
+                            <div class="bad"><i class="fas fa-xmark"></i> Depends on how the author formatted it</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="strategy-card">
+                <div class="strategy-head" onclick="toggleStrategy(this.parentElement)">
+                    <div class="left"><i class="fas fa-brain fa-icon"></i> Semantic Chunking</div>
+                    <i class="fas fa-chevron-down chev"></i>
+                </div>
+                <div class="strategy-body">
+                    <div class="strategy-body-inner">
+                        <div class="example">An AI model watches for topic changes and cuts there – NLP topic ends, Machine Learning topic starts.</div>
+                        <div class="pros-cons">
+                            <div class="good"><i class="fas fa-check"></i> Very meaningful chunks</div>
+                            <div class="bad"><i class="fas fa-xmark"></i> Slow and costly to run</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.5rem 0 0.8rem;"><i class="fas fa-arrows-left-right"></i> Chunk Overlap</h3>
+        <p class="fade-up">A fact can land right on the border between two chunks:</p>
+        <div class="example-pair fade-up">
+            <div class="ex-col before">
+                <h5>Chunk A</h5>
+                Transformers were introduced in 2017.
+            </div>
+            <div class="ex-col after">
+                <h5>Chunk B</h5>
+                They revolutionized NLP applications.
+            </div>
+        </div>
+        <p class="fade-up" style="margin-bottom:1rem;">Retrieved on their own, neither chunk tells the full story. The fix is to let chunks
+        <strong>overlap</strong> – Chunk 2 repeats the last words of Chunk 1, so context survives the cut.</p>
+
+        <table class="info-table fade-up">
+            <tr><th>Chunk Size</th><th>Typical Overlap</th></tr>
+            <tr><td>256 tokens</td><td>20 – 50 tokens</td></tr>
+            <tr><td>512 tokens</td><td>50 – 100 tokens</td></tr>
+            <tr><td>1024 tokens</td><td>100 – 200 tokens</td></tr>
+        </table>
+
+        <!-- 5. Querying -->
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-magnifying-glass"></i> Querying in RAG <span class="title-line"></span></div>
+        <div class="fade-up"><p>Once the data is indexed, the system waits for a question. Here is what happens the instant a user asks one.</p></div>
+
+        <div class="pipeline-flow fade-up">
+            <div class="flow-box">User Question – "What is self-attention?"</div>
+            <div class="flow-arrow"><i class="fas fa-arrow-down"></i></div>
+            <div class="flow-box">Embedding Model</div>
+            <div class="flow-arrow"><i class="fas fa-arrow-down"></i></div>
+            <div class="flow-box">Query Vector</div>
+            <div class="flow-arrow"><i class="fas fa-arrow-down"></i></div>
+            <div class="flow-box">Similarity Search</div>
+            <div class="flow-arrow"><i class="fas fa-arrow-down"></i></div>
+            <div class="flow-box">Top-k Chunks</div>
+            <div class="flow-arrow"><i class="fas fa-arrow-down"></i></div>
+            <div class="flow-box accent">Grounded Answer</div>
+        </div>
+
+        <p class="fade-up">The question is turned into a vector with the <strong>same embedding model</strong> used during
+        indexing – <code>"What is self-attention?"</code> → <code>[0.44, -0.11, 0.72, …]</code> – then compared against every
+        stored vector to find the closest matches.</p>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.5rem 0 0.8rem;"><i class="fas fa-ruler-combined"></i> How "Closeness" Is Measured</h3>
+        <div class="info-cards fade-up">
+            <div class="info-card"><i class="fas fa-compass"></i><h4>Cosine Similarity</h4><p>Angle between two vectors. Ranges −1 to 1, higher is closer.</p></div>
+            <div class="info-card"><i class="fas fa-ruler"></i><h4>Euclidean Distance</h4><p>Straight-line distance. Smaller means more similar.</p></div>
+            <div class="info-card"><i class="fas fa-dot-circle"></i><h4>Dot Product</h4><p>Fast to compute – the go-to metric in modern retrieval.</p></div>
+        </div>
+
+        <p class="fade-up">The system keeps the <strong>top-k</strong> closest chunks (say, k = 5), then pastes them straight
+        into the prompt sent to the LLM:</p>
+        <div class="code-box fade-up">
+Context: [Chunk A, Chunk B, Chunk C, Chunk D, Chunk E]<br>
+Question: What is self-attention?<br>
+Answer: <span class="muted">← the model writes this, grounded in the context above</span>
+        </div>
+
+        <h3 class="fade-up" style="font-weight:600; color:#0b2a4a; margin:1.5rem 0 0.8rem;"><i class="fas fa-wand-sparkles"></i> Making the Question Smarter First</h3>
+        <div class="info-cards fade-up">
+            <div class="info-card"><i class="fas fa-pen"></i><h4>Query Rewriting</h4><p>Turns "How many days? Can I carry them over?" into one clear, standalone question.</p></div>
+            <div class="info-card"><i class="fas fa-lightbulb"></i><h4>HyDE</h4><p>The LLM imagines a sample answer first, then searches using that answer – answers and documents "sound" more alike than questions do.</p></div>
+            <div class="info-card"><i class="fas fa-diagram-project"></i><h4>Multi-Query</h4><p>Ask the same thing several different ways, search each, then combine all the results.</p></div>
+        </div>
+
+        <div class="warn-card fade-up">
+            <strong>Duplicates waste your top-k.</strong> If a chunk repeats near-identically elsewhere, hash the text and
+            skip re-indexing it: <code>hash(content) → skip if it already exists</code>. Above ~0.92 similarity, keep one
+            copy and merge the sources.
+        </div>
+
+        <!-- 6. Traps -->
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-triangle-exclamation"></i> Six Things That Sound Right (But Aren't) <span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:0.5rem;">Tap a card to see why each one is wrong.</p>
+
+        <div class="flip-grid fade-up">
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>Bigger context windows make chunking pointless.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>Long prompts cost more, run slower, and lose facts placed in the middle. Precise retrieval beats a bigger window.</p></div>
+                </div>
+            </div>
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>More overlap always gives better results.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>Overlap helps at chunk borders but costs storage – past about 30% it mostly returns near-duplicate chunks.</p></div>
+                </div>
+            </div>
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>Semantic chunking is state-of-the-art, so always use it.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>It's the priciest option and often doesn't beat a well-tuned simple splitter. Measure it – don't assume it.</p></div>
+                </div>
+            </div>
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>Clean text the classic way: lowercase, remove stop-words, stem.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>That strips the natural language embedding models expect. Remove layout noise only – leave the words alone.</p></div>
+                </div>
+            </div>
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>If the answer is wrong, just improve the prompt.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>Usually the evidence never got retrieved. Check retrieval first – no prompt can recover a fact that isn't there.</p></div>
+                </div>
+            </div>
+            <div class="flip-card" onclick="this.classList.toggle('flipped')">
+                <div class="flip-inner">
+                    <div class="flip-front"><div class="tag">Myth</div><p>Ingestion is a one-off script – run it once and forget it.</p><div class="hint">tap to reveal</div></div>
+                    <div class="flip-back"><div class="tag">Truth</div><p>Sources change constantly. Re-index regularly and use content hashing so nothing gets duplicated.</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Key takeaway -->
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-diagram-project"></i> Summary: The Three-Phase Architecture <span class="title-line"></span></div>
+        <p class="fade-up">Zoom back out. Every stage covered in this course fits into one of three phases – raw data goes
+        in on the left, and an LLM-ready prompt comes out on the right.</p>
+
+        <div class="phase-flow fade-up">
+            <div class="phase-card" style="background:#eef2fd; border-color:#3b5bdb;">
+                <div class="ph-label" style="color:#3b5bdb;">Phase 1</div>
+                <div class="ph-title" style="color:#2a3a8f;">Data Ingestion</div>
+                <div class="phase-step" style="border-color:#3b5bdb; color:#2a3a8f;">Raw Documents</div>
+                <div class="phase-step" style="border-color:#3b5bdb; color:#2a3a8f;">Cleaning &amp; Normalization</div>
+                <div class="phase-step" style="border-color:#3b5bdb; color:#2a3a8f;">Metadata Extraction</div>
+                <div class="phase-step final" style="background:#3b5bdb; border-color:#3b5bdb;">Clean Corpus</div>
+            </div>
+            <div class="phase-arrow"><i class="fas fa-angle-right"></i></div>
+            <div class="phase-card" style="background:#fef6e9; border-color:#d18b1c;">
+                <div class="ph-label" style="color:#b3720e;">Phase 2</div>
+                <div class="ph-title" style="color:#8a5a10;">Chunking</div>
+                <div class="phase-step" style="border-color:#d18b1c; color:#8a5a10;">Strategy Selection</div>
+                <div class="phase-step" style="border-color:#d18b1c; color:#8a5a10;">Text Segmentation</div>
+                <div class="phase-step" style="border-color:#d18b1c; color:#8a5a10;">Overlap &amp; Context</div>
+                <div class="phase-step final" style="background:#d18b1c; border-color:#d18b1c;">Chunked Corpus</div>
+            </div>
+            <div class="phase-arrow"><i class="fas fa-angle-right"></i></div>
+            <div class="phase-card" style="background:#eef6ef; border-color:#1a7a4a;">
+                <div class="ph-label" style="color:#1a7a4a;">Phase 3</div>
+                <div class="ph-title" style="color:#205c34;">Querying</div>
+                <div class="phase-step" style="border-color:#1a7a4a; color:#205c34;">Query Embedding</div>
+                <div class="phase-step" style="border-color:#1a7a4a; color:#205c34;">Similarity Search</div>
+                <div class="phase-step" style="border-color:#1a7a4a; color:#205c34;">Context Assembly</div>
+                <div class="phase-step final" style="background:#1a7a4a; border-color:#1a7a4a;">LLM Prompt</div>
+            </div>
+        </div>
+        <p class="fade-up" style="text-align:center; color:#475569; font-style:italic; margin-bottom:1.5rem;">
+            The three phases of the RAG pipeline, from raw data to LLM-ready context.
+        </p>
+
+        <div class="section-title fade-up" style="margin-top:2.5rem;"><i class="fas fa-key"></i> Key Takeaway <span class="title-line"></span></div>
+        <div class="fade-up" style="background:#e6f0fa; border-radius:1rem; padding:1.5rem; border-left:5px solid #1a4a6e;">
+            <p style="font-weight:500; font-size:1.05rem;">
+                RAG is only as strong as its weakest stage. Clean data going in, well-cut chunks, and a fast, accurate query
+                step give the LLM real facts to build its answer on – get those three right, and everything downstream gets easier.
+            </p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    const observerOptions = { threshold: 0.15, rootMargin: "0px 0px -50px 0px" };
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+    }, observerOptions);
+    document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+    function showClock(mode, btn) {
+        document.querySelectorAll('.toggle-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.stage-panel[data-clock]').forEach(p => {
+            p.classList.toggle('active', p.dataset.clock === mode);
+        });
+    }
+
+    function toggleStrategy(card) {
+        card.classList.toggle('open');
+    }
+
+    /* ---------- Live cleaning demo ---------- */
+    const RAW_TEXT = `ACME Corp – Employee Handbook 2026                    page 14 of 38
+────────────────────────────────────────────
+Article 12 – Paternity leave
+
+Fathers  receive  three  working  days  of  pater-
+nity leave, taken within fifteen days of the birth.
+
+
+The request is filed through the internal por-
+tal.  Approval  is  automatic  once  the  birth
+certificate  is  attached.
+
+Copyright © ACME Corp 2026. All rights reserved.
+ACME Corp – Employee Handbook 2026                    page 15 of 38`;
+
+    const CLEAN_RULES = [
+        { id: 'hdr', n: 'Remove repeated headers and footers', f: t => t.split('\n').filter(l => !/ACME Corp/.test(l) && !/^─+$/.test(l)).join('\n') },
+        { id: 'pg',  n: 'Remove page numbers', f: t => t.replace(/page \d+ of \d+/gi, '') },
+        { id: 'hy',  n: 'Repair hyphens broken across lines', f: t => t.replace(/([a-zà-ÿ])-\n\s*([a-zà-ÿ])/gi, '$1$2') },
+        { id: 'ws',  n: 'Collapse spaces, keep paragraph breaks', f: t => t.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').replace(/\n(?!\n)/g, ' ').replace(/ +/g, ' ').trim() },
+        { id: 'law', n: 'Remove copyright / legal boilerplate', f: t => t.replace(/Copyright ©[^\n]*/gi, '') }
+    ];
+
+    (function initCleaningDemo() {
+        const box = document.getElementById('clean-rules');
+        if (!box) return;
+        CLEAN_RULES.forEach(r => {
+            const label = document.createElement('label');
+            label.className = 'clean-rule-row';
+            label.innerHTML = `<input type="checkbox" data-r="${r.id}" checked><span>${r.n}</span>`;
+            box.appendChild(label);
+        });
+        function run() {
+            let t = RAW_TEXT;
+            box.querySelectorAll('input[data-r]').forEach(cb => {
+                if (cb.checked) t = CLEAN_RULES.find(r => r.id === cb.dataset.r).f(t);
+            });
+            const out = t.trim();
+            document.getElementById('clean-out').textContent = out;
+            const c = out.length;
+            document.getElementById('clean-chars').textContent = c;
+            document.getElementById('clean-drop').textContent = Math.round((1 - c / RAW_TEXT.length) * 100) + '%';
+            document.getElementById('clean-tok').textContent = Math.round(c / 4);
+        }
+        box.querySelectorAll('input[data-r]').forEach(cb => cb.onchange = run);
+        run();
+    })();
+
+    /* ---------- Near-duplicate detector ---------- */
+    (function initDedupDemo() {
+        const A = document.getElementById('dupA');
+        if (!A) return;
+        const B = document.getElementById('dupB');
+        const T = document.getElementById('dupT');
+
+        const shingles = t => {
+            const words = (t.toLowerCase().match(/[a-zà-ÿ0-9']+/g) || []);
+            const s = new Set();
+            for (let i = 0; i + 2 < words.length; i++) s.add(words[i] + ' ' + words[i + 1] + ' ' + words[i + 2]);
+            return s;
+        };
+
+        function run() {
+            const a = shingles(A.value), b = shingles(B.value);
+            let inter = 0;
+            a.forEach(x => { if (b.has(x)) inter++; });
+            const uni = a.size + b.size - inter;
+            const j = uni ? inter / uni : 0;
+            const th = +T.value / 100;
+
+            document.getElementById('dupTv').textContent = th.toFixed(2);
+            document.getElementById('dupNum').textContent = j.toFixed(2);
+            const bar = document.getElementById('dupBar');
+            bar.style.width = (j * 100) + '%';
+            bar.style.background = j >= th ? '#c0392b' : '#1a7a4a';
+            document.getElementById('dupSA').textContent = a.size;
+            document.getElementById('dupSB').textContent = b.size;
+            document.getElementById('dupSh').textContent = inter;
+
+            document.getElementById('dupVerdict').innerHTML = j >= th
+                ? `<div class="warn-card" style="margin:0;"><strong>Near-duplicate.</strong> Keep one chunk and attach both sources to it. Indexing both wastes a top-k slot on the same fact.</div>`
+                : `<div class="ok-card"><strong>Different enough.</strong> Keep both – they may answer different questions.</div>`;
+        }
+        [A, B, T].forEach(e => e.addEventListener('input', run));
+        run();
+    })();
+</script>
+</body>
+</html>

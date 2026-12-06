@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chapter 10 – Generative AI, LLMs & Hallucinations</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f7fc;
+            color: #1e293b;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .presentation-card {
+            width: 100%;
+            background: #ffffff;
+            box-shadow: 0 4px 24px rgba(0, 20, 40, 0.06);
+            overflow: hidden;
+        }
+
+        /* ---------- HEADER ---------- */
+        .hero {
+            background: linear-gradient(145deg, #0b2a4a 0%, #1a4a6e 100%);
+            padding: 2rem 3rem;
+            color: #fff;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+        .hero .chapter-badge {
+            display: inline-block; background: rgba(255,255,255,0.15); backdrop-filter: blur(4px);
+            padding: 0.3rem 1.5rem; border-radius: 100px; font-size: 0.95rem; font-weight: 500;
+            letter-spacing: 0.5px; border: 1px solid rgba(255,255,255,0.15); margin-top: 0.5rem;
+        }
+        .hero .subtitle { margin-top: 0.8rem; font-size: 0.95rem; opacity: 0.85; max-width: 560px; margin-left: auto; margin-right: auto; }
+        .lesson-nav {
+            position: absolute;
+            top: 50%;
+            z-index: 2;
+            display: flex;
+            width: 52px;
+            height: 52px;
+            align-items: center;
+            justify-content: center;
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 50%;
+            color: #fff;
+            background: rgba(255,255,255,0.08);
+            font-size: 1.35rem;
+            text-decoration: none;
+            transform: translateY(-50%);
+            transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        }
+        .lesson-nav.previous { left: 0.4rem; }
+        .lesson-nav.next { right: 0.4rem; }
+        .lesson-nav:hover,
+        .lesson-nav:focus-visible {
+            border-color: rgba(255,255,255,0.7);
+            background: rgba(255,255,255,0.18);
+            transform: translateY(-50%) scale(1.05);
+        }
+        .lesson-nav:focus-visible { outline: 3px solid #8dc7ed; outline-offset: 3px; }
+
+        /* ---------- CONTENT ---------- */
+        .content { padding: 2.5rem 3rem 3rem; width: 100%; }
+
+        .section-title {
+            font-size: 1.35rem; font-weight: 700; margin-bottom: 1.2rem;
+            display: flex; align-items: center; gap: 0.75rem; color: #0b2a4a;
+        }
+        .section-title i { color: #1a4a6e; font-size: 1.4rem; width: 2rem; text-align: center; }
+        .title-line { flex: 1; height: 2px; background: linear-gradient(90deg, #dce5ef, transparent); margin-left: 0.5rem; }
+
+        /* ---------- FADE-IN ---------- */
+        .fade-up { opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+        .draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse {
+            stroke-dasharray: 1000; stroke-dashoffset: 1000; transition: stroke-dashoffset 1.5s ease-in-out;
+        }
+        .draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect, .draw-svg.visible line, .draw-svg.visible ellipse { stroke-dashoffset: 0; }
+
+        /* ---------- GRIDS & CARDS ---------- */
+        .comparison-grid { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1.5rem 0 2rem; }
+        .comp-col { flex: 1; min-width: 280px; background: #f8faff; border-radius: 1rem; padding: 1.5rem; border: 1px solid #e9edf2; }
+        .comp-col h3 { font-weight: 700; color: #0b2a4a; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
+        .comp-col ul { list-style: none; padding: 0; }
+        .comp-col li { padding: 0.4rem 0; border-bottom: 1px solid #eceff5; display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.95rem; }
+        .comp-col li i { color: #1a4a6e; width: 1.2rem; text-align: center; }
+
+        .card-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; }
+        .info-card { flex: 1; min-width: 200px; background: #f0f6fe; border-radius: 1rem; padding: 1.2rem; }
+        .info-card i { color: #1a4a6e; font-size: 1.4rem; }
+        .info-card h4 { margin: 0.5rem 0 0.3rem; color: #0b2a4a; }
+        .info-card p { font-size: 0.9rem; }
+
+        .chip-row { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 1rem 0 1.5rem; }
+        .chip { background: #fff; border: 1px solid #dce5ef; border-radius: 30px; padding: 0.4rem 1.1rem; font-size: 0.88rem; font-weight: 500; color: #0b2a4a; }
+
+        /* ---------- FLOW STEPS ---------- */
+        .flow-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0.5rem; margin: 1.5rem 0 2rem; counter-reset: step; }
+        .flow-step {
+            flex: 1; min-width: 150px; background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem;
+            padding: 1rem 1.1rem; position: relative; transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .flow-step:hover { transform: translateY(-4px); box-shadow: 0 8px 20px rgba(11,42,74,0.1); }
+        .flow-step .num {
+            width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #1a4a6e; color: #fff;
+            display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 700; margin-bottom: 0.6rem;
+        }
+        .flow-step p { font-size: 0.85rem; color: #334155; }
+        .flow-arrow { display: flex; align-items: center; color: #b7c5d8; font-size: 1.2rem; }
+
+        /* ---------- ACCORDION ---------- */
+        .accordion-item { border: 1px solid #e9edf2; border-radius: 0.9rem; margin-bottom: 0.7rem; overflow: hidden; background: #fff; }
+        .accordion-head {
+            display: flex; align-items: center; gap: 0.8rem; padding: 0.95rem 1.2rem; cursor: pointer;
+            font-weight: 600; color: #0b2a4a; background: #f8faff; transition: background 0.2s ease;
+        }
+        .accordion-head:hover { background: #eef3fb; }
+        .accordion-head .idx {
+            width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #1a4a6e; color: #fff;
+            display: flex; align-items: center; justify-content: center; font-size: 0.78rem; flex-shrink: 0;
+        }
+        .accordion-head .chev { margin-left: auto; transition: transform 0.3s ease; color: #1a4a6e; }
+        .accordion-item.open .chev { transform: rotate(180deg); }
+        .accordion-body { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; }
+        .accordion-item.open .accordion-body { max-height: 300px; }
+        .accordion-body-inner { padding: 0 1.2rem 1.1rem 3.2rem; font-size: 0.92rem; color: #475569; }
+
+        /* ---------- TABS ---------- */
+        .tab-bar { display: flex; gap: 0.6rem; margin-bottom: 1.2rem; flex-wrap: wrap; }
+        .tab-btn {
+            border: 1px solid #dce5ef; background: #fff; color: #0b2a4a; padding: 0.55rem 1.3rem;
+            border-radius: 30px; font-weight: 600; font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease;
+            font-family: inherit;
+        }
+        .tab-btn.active { background: #1a4a6e; color: #fff; border-color: #1a4a6e; }
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        .taxo-card { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem; margin-bottom: 1rem; }
+        .taxo-card h4 { color: #0b2a4a; margin-bottom: 0.3rem; }
+        .taxo-card .ex { margin-top: 0.5rem; background: #fff; border-left: 3px solid #1a4a6e; padding: 0.5rem 0.8rem; font-size: 0.85rem; font-style: italic; color: #475569; border-radius: 0.3rem; }
+
+        /* ---------- SLIDER / TEMPERATURE LAB ---------- */
+        .lab-box { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1.2rem; padding: 1.8rem; margin: 1.5rem 0 2rem; }
+        .lab-slider-row { display: flex; align-items: center; gap: 1rem; margin: 1rem 0; }
+        .lab-slider-row input[type=range] {
+            flex: 1; appearance: none; height: 6px; border-radius: 3px;
+            background: linear-gradient(90deg, #1a4a6e, #e08a4f); outline: none;
+        }
+        .lab-slider-row input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; width: 20px; height: 20px; border-radius: 50%;
+            background: #fff; border: 3px solid #0b2a4a; cursor: pointer;
+        }
+        .lab-slider-row input[type=range]::-moz-range-thumb {
+            width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 3px solid #0b2a4a; cursor: pointer;
+        }
+        .lab-readout { font-weight: 700; color: #0b2a4a; min-width: 3.2rem; text-align: right; font-variant-numeric: tabular-nums; }
+        .lab-bars { display: flex; gap: 1.5rem; margin-top: 1.2rem; }
+        .lab-bar-col { flex: 1; }
+        .lab-bar-label { font-size: 0.82rem; font-weight: 600; color: #475569; margin-bottom: 0.35rem; display: flex; justify-content: space-between; }
+        .lab-bar-track { height: 12px; background: #e6ecf5; border-radius: 6px; overflow: hidden; }
+        .lab-bar-fill { height: 100%; border-radius: 6px; transition: width 0.35s ease, background 0.35s ease; }
+        .lab-sentence {
+            margin-top: 1.2rem; background: #fff; border-radius: 0.8rem; padding: 1rem 1.2rem;
+            font-size: 0.95rem; border: 1px dashed #cdd9ea; min-height: 3rem; display: flex; align-items: center;
+        }
+
+        /* ---------- TOKEN PROBABILITY DEMO ---------- */
+        .token-demo { margin-top: 1.5rem; padding-top: 1.4rem; border-top: 1px dashed #dbe3ef; }
+        .token-demo-prompt-label {
+            font-family: 'Courier New', Courier, monospace; font-size: 0.76rem; color: #94a3b8;
+            letter-spacing: 0.06em; margin-bottom: 0.35rem; text-transform: lowercase;
+        }
+        .token-demo-prompt { font-size: 1.08rem; font-weight: 700; color: #0b2a4a; margin-bottom: 0.9rem; }
+        .token-demo-caption { font-size: 0.85rem; font-style: italic; color: #64748b; margin-bottom: 1.1rem; }
+        .token-row { display: flex; align-items: center; gap: 0.9rem; margin-bottom: 0.6rem; }
+        .token-name {
+            width: 130px; flex-shrink: 0; font-weight: 700; font-size: 0.86rem; color: #1e293b;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .token-bar-track { flex: 1; height: 22px; background: #eef1f7; border-radius: 5px; overflow: hidden; }
+        .token-bar-fill { height: 100%; border-radius: 5px; width: 0%; transition: width 0.4s ease, background 0.4s ease; }
+        .token-pct { width: 54px; text-align: right; font-size: 0.85rem; color: #64748b; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+
+        /* ---------- PROGRESS BARS (things that don't solve it) ---------- */
+        .fix-item {
+            background: #fff; border: 1px solid #e9edf2; border-left: 5px solid var(--fix-color, #c75c2e);
+            border-radius: 1rem; padding: 1.2rem 1.4rem 1.3rem; margin-bottom: 1rem;
+            box-shadow: 0 2px 8px rgba(11,42,74,0.03); transition: box-shadow 0.25s ease, transform 0.25s ease;
+        }
+        .fix-item:hover { box-shadow: 0 10px 24px rgba(11,42,74,0.09); transform: translateY(-3px); }
+        .fix-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.7rem; gap: 1rem; }
+        .fix-head-left { display: flex; align-items: center; gap: 0.7rem; }
+        .fix-icon-badge {
+            width: 2.1rem; height: 2.1rem; border-radius: 50%; flex-shrink: 0;
+            background: var(--fix-color, #c75c2e); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.95rem;
+        }
+        .fix-head h4 { color: #0b2a4a; font-size: 1rem; }
+        .fix-num-wrap { text-align: right; flex-shrink: 0; }
+        .fix-pct { font-weight: 800; color: var(--fix-color, #b3541e); font-size: 1.35rem; line-height: 1; font-variant-numeric: tabular-nums; }
+        .fix-pct-label { font-size: 0.7rem; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+        .fix-track-wrap { position: relative; margin-bottom: 0.4rem; }
+        .fix-track { height: 16px; background: #e6ecf5; border-radius: 8px; overflow: hidden; display: flex; }
+        .fix-fill-solved { height: 100%; width: 0%; background: linear-gradient(90deg, #6fbf8b, #3f9e63); transition: width 1.1s cubic-bezier(.2,.8,.2,1); }
+        .fix-fill-remain { height: 100%; width: 0%; background: linear-gradient(90deg, var(--fix-color-a, #e08a4f), var(--fix-color, #c75c2e)); transition: width 1.1s cubic-bezier(.2,.8,.2,1) 0.05s; position: relative; }
+        .fix-fill-remain::after {
+            content: ""; position: absolute; inset: 0;
+            background: repeating-linear-gradient(135deg, rgba(255,255,255,0.16) 0 6px, transparent 6px 12px);
+        }
+        .fix-ticks { display: flex; justify-content: space-between; font-size: 0.68rem; color: #b6c2d4; margin-top: 0.3rem; padding: 0 1px; }
+        .fix-legend { display: flex; gap: 1.1rem; font-size: 0.72rem; color: #94a3b8; margin-bottom: 0.7rem; }
+        .fix-legend span { display: flex; align-items: center; gap: 0.35rem; }
+        .fix-legend .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+        .fix-item p.desc { font-size: 0.88rem; color: #475569; }
+
+        /* ---------- MYTH REVEAL CARDS ---------- */
+        .myth-card { border: 1px solid #f0d9c8; background: #fff; border-radius: 1rem; margin-bottom: 0.8rem; overflow: hidden; cursor: pointer; }
+        .myth-front { display: flex; align-items: center; gap: 0.8rem; padding: 1rem 1.2rem; background: #fdf3ea; font-weight: 600; color: #8a3d15; }
+        .myth-front i.fa-times-circle { color: #c75c2e; }
+        .myth-front .hint { margin-left: auto; font-size: 0.78rem; font-weight: 500; color: #b3805f; }
+        .myth-back { max-height: 0; overflow: hidden; transition: max-height 0.35s ease; background: #f3f9f3; }
+        .myth-card.open .myth-back { max-height: 220px; }
+        .myth-back-inner { padding: 0.9rem 1.2rem 1.1rem 1.2rem; font-size: 0.9rem; color: #1e5631; display: flex; gap: 0.6rem; }
+        .myth-back-inner i { color: #2f9e44; margin-top: 0.15rem; }
+
+        /* ---------- CITATION ANATOMY ---------- */
+        .citation-box { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.5rem; margin: 1.2rem 0; }
+        .citation-text { font-size: 1.02rem; line-height: 1.9; }
+        .cite-piece {
+            cursor: pointer; border-bottom: 2px dotted #1a4a6e; padding: 0 0.15rem; border-radius: 3px;
+            transition: background 0.2s ease;
+        }
+        .cite-piece:hover, .cite-piece.active { background: #dce9f8; }
+        .cite-info {
+            margin-top: 1rem; background: #fff; border-left: 4px solid #1a4a6e; border-radius: 0.5rem;
+            padding: 0.9rem 1.1rem; font-size: 0.88rem; color: #334155; display: none;
+        }
+        .cite-info.show { display: block; }
+        .cite-info b { color: #0b2a4a; }
+        .cite-tag-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.9rem; }
+        .cite-tag { font-size: 0.75rem; padding: 0.15rem 0.6rem; border-radius: 20px; background: #eef3fb; color: #1a4a6e; }
+
+        /* ---------- CONSEQUENCE TABLE ---------- */
+        .consequence-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1rem; margin: 1.2rem 0 2rem; }
+        .consequence-card { background: #fff; border: 1px solid #e9edf2; border-left: 4px solid #1a4a6e; border-radius: 0.7rem; padding: 1rem 1.1rem; }
+        .consequence-card h4 { color: #0b2a4a; font-size: 0.95rem; margin-bottom: 0.3rem; display: flex; align-items: center; gap: 0.5rem; }
+        .consequence-card p { font-size: 0.85rem; color: #475569; }
+
+        .callout {
+            background: #e6f0fa; border-radius: 1rem; padding: 1.4rem 1.6rem; border-left: 5px solid #1a4a6e; margin: 1.5rem 0;
+        }
+        .callout p { font-weight: 500; font-size: 1rem; }
+        .callout.warn { background: #fdf3ea; border-left-color: #c75c2e; }
+
+        /* ---------- RESPONSIVE ---------- */
+        @media (max-width: 768px) {
+            .hero { padding: 1.8rem 1.5rem; }
+            .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+            .content { padding: 1.8rem 1.5rem; }
+            .lab-bars { flex-direction: column; }
+            .flow-row { flex-direction: column; }
+            .flow-arrow { transform: rotate(90deg); justify-content: center; }
+        }
+    </style>
+</head>
+<body>
+<div class="presentation-card">
+
+    <header class="hero">
+        <a class="lesson-nav previous" href="Chapter_10.html" aria-label="Previous lesson" title="Previous lesson">
+            <i class="fas fa-chevron-left" aria-hidden="true"></i>
+        </a>
+        <a class="lesson-nav next" href="What_is_RAG.html" aria-label="Next lesson" title="Next lesson">
+            <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        </a>
+        <h1>Generative AI, LLMs & Hallucinations</h1>
+        <div class="chapter-badge">When Machines Make Things Up</div>
+    </header>
+
+    <div class="content">
+
+        <!-- 1. What is Generative AI -->
+        <div class="section-title fade-up"><i class="fas fa-sparkles"></i> What is Generative AI?<span class="title-line"></span></div>
+        <div class="fade-up">
+            <p style="margin-bottom:1.2rem;">
+                <strong>Generative AI</strong> is a kind of artificial intelligence that can <em>create</em> new content – text, images, audio, video, or code.
+                Older AI systems mostly <strong>sorted</strong> or <strong>predicted</strong> things (spam or not spam, cat or dog).
+                Generative AI is different: it makes something that never existed before.
+            </p>
+        </div>
+
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-filter"></i> Discriminative AI</h3>
+                <ul>
+                    <li><i class="fas fa-tags"></i> Sorts things into categories</li>
+                    <li><i class="fas fa-chart-line"></i> Predicts a number or a label</li>
+                    <li><i class="fas fa-lock"></i> Output is one of a fixed set of answers</li>
+                </ul>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-pen-nib"></i> Generative AI</h3>
+                <ul>
+                    <li><i class="fas fa-infinity"></i> Builds brand-new content</li>
+                    <li><i class="fas fa-image"></i> Output can be text, image, sound, or code</li>
+                    <li><i class="fas fa-shuffle"></i> No two answers have to look the same</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="chip-row fade-up">
+            <span class="chip"><i class="fas fa-comment-dots"></i> Text – ChatGPT, Claude, Gemini</span>
+            <span class="chip"><i class="fas fa-image"></i> Images – DALL-E, Midjourney</span>
+            <span class="chip"><i class="fas fa-music"></i> Audio – ElevenLabs, Suno</span>
+            <span class="chip"><i class="fas fa-film"></i> Video – Sora, Runway</span>
+            <span class="chip"><i class="fas fa-code"></i> Code – GitHub Copilot</span>
+        </div>
+
+        <!-- 2. What are LLMs -->
+        <div class="section-title fade-up"><i class="fas fa-brain"></i> What is a Large Language Model (LLM)?<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:1rem;">
+            An <strong>LLM</strong> is a huge neural network trained on massive amounts of text.
+            Its one job during training is simple: <em>guess the next word</em>. Nothing more.
+            But to get good at that simple job, it ends up learning much more than grammar.
+        </p>
+        <div class="chip-row fade-up">
+            <span class="chip"><i class="fas fa-spell-check"></i> Grammar</span>
+            <span class="chip"><i class="fas fa-book"></i> Facts</span>
+            <span class="chip"><i class="fas fa-diagram-project"></i> Reasoning patterns</span>
+            <span class="chip"><i class="fas fa-earth-americas"></i> World knowledge</span>
+            <span class="chip"><i class="fas fa-laptop-code"></i> Programming languages</span>
+            <span class="chip"><i class="fas fa-arrows-left-right"></i> Meaning between words</span>
+        </div>
+        <p class="fade-up" style="margin-bottom:0.5rem; font-weight:600; color:#0b2a4a;">Well-known LLM families</p>
+        <div class="chip-row fade-up">
+            <span class="chip">GPT</span><span class="chip">Claude</span><span class="chip">Gemini</span>
+            <span class="chip">Llama</span><span class="chip">DeepSeek</span><span class="chip">Qwen</span>
+        </div>
+
+        <div class="section-title fade-up" style="margin-top:1.5rem;"><i class="fas fa-gears"></i> How an LLM Writes Text<span class="title-line"></span></div>
+        <div class="flow-row fade-up">
+            <div class="flow-step"><div class="num">1</div><p>You type a question or a prompt.</p></div>
+            <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="flow-step"><div class="num">2</div><p>The text is cut into small pieces called <strong>tokens</strong>.</p></div>
+            <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="flow-step"><div class="num">3</div><p>The model scores every possible next token.</p></div>
+            <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="flow-step"><div class="num">4</div><p>One token is picked and added to the text.</p></div>
+            <div class="flow-arrow"><i class="fas fa-arrow-right"></i></div>
+            <div class="flow-step"><div class="num">5</div><p>The whole process repeats, one token at a time.</p></div>
+        </div>
+
+        <!-- 3. Strengths -->
+        <div class="section-title fade-up"><i class="fas fa-star"></i> What LLMs Are Good At<span class="title-line"></span></div>
+        <div class="chip-row fade-up">
+            <span class="chip"><i class="fas fa-language"></i> Understanding language</span>
+            <span class="chip"><i class="fas fa-pen"></i> Writing text</span>
+            <span class="chip"><i class="fas fa-circle-question"></i> Answering questions</span>
+            <span class="chip"><i class="fas fa-compress"></i> Summarising</span>
+            <span class="chip"><i class="fas fa-globe"></i> Translating</span>
+            <span class="chip"><i class="fas fa-code"></i> Writing code</span>
+            <span class="chip"><i class="fas fa-lightbulb"></i> Reasoning across tasks</span>
+            <span class="chip"><i class="fas fa-graduation-cap"></i> Learning from just a few examples</span>
+        </div>
+
+        <!-- 4. Limitations -->
+        <div class="section-title fade-up"><i class="fas fa-triangle-exclamation"></i> Where LLMs Struggle<span class="title-line"></span></div>
+        <div class="card-grid fade-up">
+            <div class="info-card"><i class="fas fa-clock"></i><h4>Knowledge Cutoff</h4><p>The model only knows what it saw in training. Anything newer is invisible to it.</p></div>
+            <div class="info-card"><i class="fas fa-eye-slash"></i><h4>No Real Understanding</h4><p>It spots statistical patterns, not human-style understanding of meaning.</p></div>
+            <div class="info-card"><i class="fas fa-window-maximize"></i><h4>Context Window</h4><p>It can only "see" a limited amount of text at once – the rest is out of view.</p></div>
+            <div class="info-card"><i class="fas fa-scale-unbalanced"></i><h4>Bias</h4><p>Its training text carries the biases of the people and pages it came from.</p></div>
+            <div class="info-card" style="background:#fdf3ea;"><i class="fas fa-ghost" style="color:#c75c2e;"></i><h4 style="color:#8a3d15;">Hallucinations</h4><p>It can state false information with total confidence. This is the big one – let's dig in.</p></div>
+        </div>
+
+        <!-- 5. Hallucinations definition -->
+        <div class="section-title fade-up"><i class="fas fa-ghost"></i> What Is a Hallucination?<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:1rem;">
+            A <strong>hallucination</strong> is when a model produces something false, made-up, or unsupported – and says it confidently, as if it were fact.
+            In plain words: <em>the model invents things</em>.
+        </p>
+        <div class="comparison-grid fade-up">
+            <div class="comp-col">
+                <h3><i class="fas fa-file-lines"></i> Fake Citation</h3>
+                <p style="font-size:0.9rem;">Ask: "Give me a paper proving X."<br>Answer: "Smith et al. (2022) showed"<br><strong>Problem:</strong> that paper does not exist.</p>
+            </div>
+            <div class="comp-col">
+                <h3><i class="fas fa-trophy"></i> Invented Fact</h3>
+                <p style="font-size:0.9rem;">Ask: "Who won the Nobel Prize in AI in 2025?"<br>Answer: a full, detailed reply naming someone.<br><strong>Problem:</strong> there is no Nobel Prize in AI.</p>
+            </div>
+        </div>
+
+        <div class="callout warn fade-up">
+            <p><i class="fas fa-road-barrier" style="margin-right:0.4rem;"></i>
+            <strong>A token can't be taken back.</strong> Once the model has written "According to Smith (2019)," every word after that is chosen to stay consistent with a paper that may not exist. There is no undo button and no fact-check step in the middle of a sentence.</p>
+        </div>
+
+        <!-- 6. Why it happens - accordion -->
+        <div class="section-title fade-up"><i class="fas fa-magnifying-glass"></i> Why Does It Happen? Nine Reasons<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:1rem; color:#475569;">None of these is a bug to fix. Each one comes naturally from how the model is built and trained. Tap a reason to open it.</p>
+        <div class="fade-up" id="accordion-wrap"></div>
+
+        <!-- 7. Temperature lab -->
+        <div class="section-title fade-up"><i class="fas fa-temperature-half"></i> The Temperature Lab<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:0.5rem;">
+            After scoring every possible next word, the model turns those scores into probabilities.
+            <strong>Temperature</strong> controls how much it sticks to the safest word versus how much it explores riskier ones. Move the slider yourself.
+        </p>
+        <div class="lab-box fade-up">
+            <div class="lab-slider-row">
+                <i class="fas fa-snowflake" style="color:#1a4a6e;"></i>
+                <input type="range" id="tempSlider" min="0" max="100" value="20" />
+                <i class="fas fa-fire" style="color:#e08a4f;"></i>
+                <span class="lab-readout" id="tempReadout">T = 0.2</span>
+            </div>
+            <div class="lab-bars">
+                <div class="lab-bar-col">
+                    <div class="lab-bar-label"><span>Factual accuracy</span><span id="accVal">85%</span></div>
+                    <div class="lab-bar-track"><div class="lab-bar-fill" id="accFill" style="width:85%; background:#1a4a6e;"></div></div>
+                </div>
+                <div class="lab-bar-col">
+                    <div class="lab-bar-label"><span>Creativity / variety</span><span id="creVal">15%</span></div>
+                    <div class="lab-bar-track"><div class="lab-bar-fill" id="creFill" style="width:15%; background:#e08a4f;"></div></div>
+                </div>
+            </div>
+            <div class="lab-sentence" id="labSentence">T → 0: Greedy decoding. Always picks the top word. Safest for facts, but repetitive – and still wrong whenever the top word itself is wrong.</div>
+
+            <div class="token-demo">
+                <div class="token-demo-prompt-label">prompt</div>
+                <div class="token-demo-prompt">"The first man to walk on the Moon was ___"</div>
+                <div class="token-demo-caption" id="tokenCaption">Close to the model's raw beliefs. The default for most assistants.</div>
+                <div class="token-bars" id="tokenBars"></div>
+            </div>
+        </div>
+        <p class="fade-up" style="font-size:0.82rem; color:#94a3b8; margin-top:0.5rem;">
+            <i class="fas fa-circle-info"></i> The bars show the model's real next-word probabilities, recalculated live for the current temperature.
+        </p>
+        <p class="fade-up" style="font-size:0.88rem; color:#475569;">
+            <i class="fas fa-info-circle"></i> Top-k and top-p (nucleus) sampling trim away the weakest options before temperature is applied. They shrink the damage – they don't remove it.
+        </p>
+
+        <!-- 8. Types of hallucination - tabs -->
+        <div class="section-title fade-up" style="margin-top:2rem;"><i class="fas fa-sitemap"></i> Types of Hallucination<span class="title-line"></span></div>
+        <div class="fade-up">
+            <div class="tab-bar">
+                <button class="tab-btn active" data-tab="intrinsic">Intrinsic (wrong about the world)</button>
+                <button class="tab-btn" data-tab="extrinsic">Extrinsic (wrong about the input)</button>
+            </div>
+            <div class="tab-panel active" id="tab-intrinsic">
+                <div class="taxo-card"><h4><i class="fas fa-ban"></i> Factual Fabrication</h4><p>A claim that goes against known facts.</p><div class="ex">"The Eiffel Tower is located in Berlin."</div></div>
+                <div class="taxo-card"><h4><i class="fas fa-code-merge"></i> Entity Conflation</h4><p>Mixing the attributes of two different people or things into one.</p><div class="ex">"Marie Curie discovered penicillin." (She discovered radium; Fleming discovered penicillin.)</div></div>
+                <div class="taxo-card"><h4><i class="fas fa-hashtag"></i> Numerical Inaccuracy</h4><p>Wrong dates, statistics, or quantities.</p><div class="ex">"Shakespeare died in 1623." (He died in 1616.)</div></div>
+            </div>
+            <div class="tab-panel" id="tab-extrinsic">
+                <div class="taxo-card"><h4><i class="fas fa-arrows-turn-to-dots"></i> Input Contradiction</h4><p>The answer contradicts the prompt or the text it was given.</p><div class="ex">Prompt: "Summarise this article about cats." → Output talks about dogs.</div></div>
+                <div class="taxo-card"><h4><i class="fas fa-link-slash"></i> Source Fabrication</h4><p>Inventing references, citations, or links that don't exist.</p><div class="ex">"According to the 2024 WHO report on" (no such report exists)</div></div>
+                <div class="taxo-card"><h4><i class="fas fa-route"></i> Reasoning Hallucination</h4><p>A chain of reasoning with a flawed step that leads to a wrong conclusion.</p><div class="ex">Correct-looking steps, wrong final answer.</div></div>
+            </div>
+        </div>
+
+        <!-- 9. Anatomy of a fake citation -->
+        <div class="section-title fade-up"><i class="fas fa-magnifying-glass-chart"></i> Anatomy of a Fake Citation<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:0.5rem;">A made-up reference is convincing precisely because every piece of it looks statistically normal. Click each underlined part.</p>
+        <div class="citation-box fade-up">
+            <p class="citation-text">
+                <span class="cite-piece" data-info="authors">Karimi, A., &amp; Duval, P.</span> (<span class="cite-piece" data-info="year">2019</span>).
+                <span class="cite-piece" data-info="title">Hierarchical retrieval for low-resource question answering.</span>
+                <span class="cite-piece" data-info="journal">Transactions of the ACL, 7, 442–457.</span>
+            </p>
+            <div class="cite-info" id="citeInfo"></div>
+            <p style="margin-top:1rem; font-size:0.85rem; color:#8a3d15; background:#fdf3ea; padding:0.6rem 0.9rem; border-radius:0.5rem;">
+                <i class="fas fa-circle-exclamation"></i> This reference does not exist. Nothing in the model's process could tell it that.
+            </p>
+        </div>
+
+        <!-- 10. Five things that don't fully solve it -->
+        <div class="section-title fade-up"><i class="fas fa-toolbox"></i> Five Fixes – and How Much They Actually Fix<span class="title-line"></span></div>
+        <p class="fade-up" style="margin-bottom:1rem; color:#475569;">Each one helps. None removes the root cause: the answer still has to come out of compressed weights. The bar shows how much of the problem is still left after using it.</p>
+        <div class="fade-up" id="fix-wrap"></div>
+
+        <!-- 11. Myths -->
+        <div class="section-title fade-up"><i class="fas fa-circle-question"></i> Common Myths, Corrected<span class="title-line"></span></div>
+        <div class="fade-up" id="myth-wrap"></div>
+
+        <!-- 12. Real world consequences -->
+        <div class="section-title fade-up"><i class="fas fa-globe"></i> Real-World Consequences<span class="title-line"></span></div>
+        <div class="consequence-grid fade-up">
+            <div class="consequence-card"><h4><i class="fas fa-briefcase-medical" style="color:#1a4a6e;"></i> Healthcare</h4><p>Wrong medical recommendations.</p></div>
+            <div class="consequence-card"><h4><i class="fas fa-gavel" style="color:#1a4a6e;"></i> Law</h4><p>Fabricated legal cases and precedents.</p></div>
+            <div class="consequence-card"><h4><i class="fas fa-user-graduate" style="color:#1a4a6e;"></i> Education</h4><p>Wrong facts slipping into assignments and reports.</p></div>
+            <div class="consequence-card"><h4><i class="fas fa-sack-dollar" style="color:#1a4a6e;"></i> Finance</h4><p>Poor investment decisions.</p></div>
+            <div class="consequence-card"><h4><i class="fas fa-flask" style="color:#1a4a6e;"></i> Research</h4><p>False citations and inaccurate literature reviews.</p></div>
+        </div>
+
+        <!-- Key takeaway -->
+        <div class="section-title fade-up"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+        <div class="callout fade-up">
+            <p>Hallucination is not a glitch hiding in one broken part – it's the normal behaviour of a system trained to keep text flowing smoothly, not to check if that text is true. The same mechanism that produces a wrong citation also produces the correct answers you rely on every day. Scale, better prompts, and fine-tuning all shrink the problem. Grounding the model in real, retrieved evidence – the idea behind RAG – shrinks it the most, because it gives the model something outside its own memory to check against. Nothing yet removes it completely.</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // ---------- Fade-up + SVG draw observer ----------
+    const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+    }, { threshold: 0.15, rootMargin: "0px 0px -40px 0px" });
+    document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+    // ---------- Data: 9 reasons ----------
+    const reasons = [
+        { icon: "fa-bullseye", head: "The training goal is fluency, not truth", body: "Training only rewards smooth, typical-sounding text. There is no term in the loss function for 'is this correct.' A confident, well-written sentence scores well whether or not it's true." },
+        { icon: "fa-compress", head: "All of the world's knowledge is squeezed into a fixed size", body: "Terabytes of text are compressed into gigabytes of weights. Common facts survive clearly; rare ones get blurred into the shape of similar facts – like reconstructing a face you saw only once." },
+        { icon: "fa-triangle-exclamation", head: "The training data itself is messy", body: "The web is full of errors, satire, outdated pages, and contradictions, with no label saying which is which. A falsehood repeated often enough looks, to the model, like a well-supported pattern." },
+        { icon: "fa-hand", head: "The model rarely learned to say 'I don't know'", body: "Human writing almost never says 'I don't know this.' Training data is full of confident, complete answers, so the model learns that an answer is always expected – abstaining has to be added on purpose." },
+        { icon: "fa-thumbs-up", head: "It was trained to please, not just to be right", body: "When people rank answers, a hedged or refusing answer usually loses to a confident, complete one. Optimising for that preference creates a model that tells us what we want to hear." },
+        { icon: "fa-dice", head: "Sampling itself can introduce errors", body: "Because the model sometimes picks a non-top word on purpose (for variety), a wrong word can get drawn – and then the rest of the sentence is built to support it." },
+        { icon: "fa-arrows-spin", head: "Its own mistakes feed back into itself", body: "During training the model always sees the correct previous words. While generating for you, it sees its own output, mistakes included – a situation it never practised. Errors can snowball." },
+        { icon: "fa-comment-slash", head: "A leading question invites a hallucination", body: "A question built on a false premise pushes the model to accept that premise and build on it, because contradicting the user is rarer in its training data than agreeing." },
+        { icon: "fa-align-left", head: "More text doesn't always mean more grounding", body: "With a long input, attention spreads thin, and evidence buried in the middle gets used less than evidence at the start or end – the 'lost in the middle' effect." }
+    ];
+    const accWrap = document.getElementById('accordion-wrap');
+    reasons.forEach((r, i) => {
+        const item = document.createElement('div');
+        item.className = 'accordion-item';
+        item.innerHTML = `
+            <div class="accordion-head">
+                <span class="idx">${i+1}</span>
+                <i class="fas ${r.icon}" style="color:#1a4a6e;"></i>
+                <span>${r.head}</span>
+                <i class="fas fa-chevron-down chev"></i>
+            </div>
+            <div class="accordion-body"><div class="accordion-body-inner">${r.body}</div></div>`;
+        item.querySelector('.accordion-head').addEventListener('click', () => item.classList.toggle('open'));
+        accWrap.appendChild(item);
+    });
+
+    // ---------- Temperature lab ----------
+    const slider = document.getElementById('tempSlider');
+    const readout = document.getElementById('tempReadout');
+    const accFill = document.getElementById('accFill');
+    const creFill = document.getElementById('creFill');
+    const accVal = document.getElementById('accVal');
+    const creVal = document.getElementById('creVal');
+    const sentence = document.getElementById('labSentence');
+
+    // Token demo: real temperature-scaled softmax over candidate next words
+    const tokenCandidates = [
+        { name: "Neil Armstrong", base: 0.75, correct: true },
+        { name: "Buzz Aldrin",    base: 0.12, correct: false },
+        { name: "Yuri Gagarin",   base: 0.06, correct: false },
+        { name: "John Glenn",     base: 0.04, correct: false },
+        { name: "Michael Collins",base: 0.03, correct: false }
+    ];
+    const tokenLogits = tokenCandidates.map(c => Math.log(c.base));
+    const tokenBarsWrap = document.getElementById('tokenBars');
+    const tokenCaption = document.getElementById('tokenCaption');
+    tokenCandidates.forEach(c => {
+        const row = document.createElement('div');
+        row.className = 'token-row';
+        row.innerHTML = `
+            <div class="token-name">${c.name}</div>
+            <div class="token-bar-track"><div class="token-bar-fill" id="tf-${c.name.replace(/\s+/g,'')}"></div></div>
+            <div class="token-pct" id="tp-${c.name.replace(/\s+/g,'')}">0%</div>`;
+        tokenBarsWrap.appendChild(row);
+    });
+    function updateTokenDemo(T) {
+        const Tsafe = Math.max(0.04, T);
+        const scores = tokenLogits.map(l => l / Tsafe);
+        const maxScore = Math.max(...scores);
+        const exps = scores.map(s => Math.exp(s - maxScore));
+        const sum = exps.reduce((a, b) => a + b, 0);
+        const probs = exps.map(e => (e / sum) * 100);
+        tokenCandidates.forEach((c, i) => {
+            const key = c.name.replace(/\s+/g, '');
+            const fill = document.getElementById('tf-' + key);
+            const pct = document.getElementById('tp-' + key);
+            fill.style.width = probs[i] + "%";
+            fill.style.background = c.correct ? "linear-gradient(90deg, #4fb890, #2f9e6c)" : "linear-gradient(90deg, #e0748a, #c94f68)";
+            pct.textContent = probs[i].toFixed(1) + "%";
+        });
+        if (T < 0.35) tokenCaption.textContent = "Near-greedy. The model almost always names the true top answer.";
+        else if (T < 1.05) tokenCaption.textContent = "Close to the model's raw beliefs. The default for most assistants.";
+        else if (T < 1.6) tokenCaption.textContent = "The tail is gaining ground – wrong names start looking like real options.";
+        else tokenCaption.textContent = "Nearly flat. Any name on the list could get picked, right or wrong.";
+    }
+
+    function updateLab() {
+        const v = parseInt(slider.value, 10);
+        const t = (v / 50).toFixed(2);
+        readout.textContent = "T = " + t;
+        const accuracy = Math.max(15, 90 - v * 0.7);
+        const creativity = Math.min(95, 10 + v * 0.85);
+        accFill.style.width = accuracy + "%";
+        creFill.style.width = creativity + "%";
+        accVal.textContent = Math.round(accuracy) + "%";
+        creVal.textContent = Math.round(creativity) + "%";
+        let msg;
+        if (v < 15) msg = "T → 0: Greedy decoding. Always picks the top word. Safest for facts, but repetitive – and still wrong whenever the top word itself is wrong.";
+        else if (v < 45) msg = "Low temperature: mostly the safe, likely word. Accuracy stays high, output can feel a little flat.";
+        else if (v < 75) msg = "Mid temperature: the model starts exploring less-likely words. Writing feels more natural, but a wrong-but-plausible word can now slip in.";
+        else msg = "T > 1: The tail of the distribution gets real probability mass. Creative writing improves – factual accuracy drops, because unlikely (and possibly wrong) words can now win.";
+        sentence.textContent = msg;
+        updateTokenDemo(parseFloat(t));
+    }
+    slider.addEventListener('input', updateLab);
+    updateLab();
+
+    // ---------- Tabs ----------
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+        });
+    });
+
+    // ---------- Citation anatomy ----------
+    const citeInfo = {
+        authors: "<b>Author names.</b> Common first and last names combined the way real author lists look. Nothing about them is checkable just from how they sound.",
+        year: "<b>Publication year.</b> A plausible, recent year – chosen because recent years are common in the training data, not because the paper was published.",
+        title: "<b>Title.</b> Built from title fragments that appear together constantly: a method word, a task word, a setting word. It reads like a real title because it's made of the same pieces real titles are made of.",
+        journal: "<b>Journal name and page numbers.</b> A real, respected journal name paired with specific-looking numbers. Specific numbers make a false claim feel more checked than it is."
+    };
+    document.querySelectorAll('.cite-piece').forEach(piece => {
+        piece.addEventListener('click', () => {
+            document.querySelectorAll('.cite-piece').forEach(p => p.classList.remove('active'));
+            piece.classList.add('active');
+            const box = document.getElementById('citeInfo');
+            box.innerHTML = citeInfo[piece.dataset.info];
+            box.classList.add('show');
+        });
+    });
+
+    // ---------- Five fixes ----------
+    const fixes = [
+        { title: "Scale (bigger model)", icon: "fa-expand", pct: 60, desc: "Cuts hallucinations on common facts by shortening the long tail of rare ones. Never reaches zero – the knowledge cutoff stays, and on popular misconceptions bigger models can sometimes do worse, because they imitate human error more faithfully." },
+        { title: "Greedy decoding", icon: "fa-crosshairs", pct: 70, desc: "Removes the randomness added at generation time. Does nothing about the far bigger source of error: knowledge the weights never had in the first place. A greedy model gives the same wrong answer every time – reproducible, not correct." },
+        { title: "Better prompting", icon: "fa-comment-dots", pct: 65, desc: "\"Only answer if you're sure,\" citing sources, step-by-step reasoning – all give real, measurable gains. But the instruction is followed by the same model with no access to ground truth, so it improves the odds without adding anything new to check against." },
+        { title: "Fine-tuning", icon: "fa-sliders", pct: 55, desc: "Excellent for teaching tone, format, and task behaviour. Weak and slow for teaching new facts – the model often learns the confident style of new data faster than its actual content. Every update needs another training run." },
+        { title: "Manually pasting context", icon: "fa-paste", pct: 45, desc: "This genuinely works – because it's manual retrieval. It breaks once the source material is bigger than the context window, costs tokens every time, and accuracy still drops for facts buried in the middle of a long input." }
+    ];
+    // Colour scale: worse (higher % remaining) → redder, better → amber/green
+    function fixColor(pct) {
+        if (pct >= 65) return { main: "#c0392b", a: "#e0745e" };   // red – barely dents it
+        if (pct >= 55) return { main: "#c75c2e", a: "#e08a4f" };   // orange
+        return { main: "#b3811e", a: "#dba63f" };                   // amber – comparatively best
+    }
+    const fixWrap = document.getElementById('fix-wrap');
+    fixes.forEach(f => {
+        const col = fixColor(f.pct);
+        const solved = 100 - f.pct;
+        const div = document.createElement('div');
+        div.className = 'fix-item fade-up';
+        div.style.setProperty('--fix-color', col.main);
+        div.style.setProperty('--fix-color-a', col.a);
+        div.innerHTML = `
+            <div class="fix-head">
+                <div class="fix-head-left">
+                    <div class="fix-icon-badge"><i class="fas ${f.icon}"></i></div>
+                    <h4>${f.title}</h4>
+                </div>
+                <div class="fix-num-wrap">
+                    <div class="fix-pct" data-pct="${f.pct}">0%</div>
+                    <div class="fix-pct-label">still unsolved</div>
+                </div>
+            </div>
+            <div class="fix-legend">
+                <span><i class="dot" style="background:#3f9e63;"></i> ${solved}% helped by this fix</span>
+                <span><i class="dot" style="background:${col.main};"></i> ${f.pct}% still gets through</span>
+            </div>
+            <div class="fix-track-wrap">
+                <div class="fix-track">
+                    <div class="fix-fill-solved" data-pct="${solved}"></div>
+                    <div class="fix-fill-remain" data-pct="${f.pct}"></div>
+                </div>
+                <div class="fix-ticks"><span>0%</span><span>25</span><span>50</span><span>75</span><span>100%</span></div>
+            </div>
+            <p class="desc">${f.desc}</p>`;
+        fixWrap.appendChild(div);
+        observer.observe(div);
+    });
+
+    function animateCount(el, target, duration) {
+        const start = performance.now();
+        function step(now) {
+            const progress = Math.min(1, (now - start) / duration);
+            const eased = 1 - Math.pow(1 - progress, 3);
+            el.textContent = Math.round(eased * target) + "%";
+            if (progress < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+    }
+    const fixObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const item = entry.target;
+                const solvedFill = item.querySelector('.fix-fill-solved');
+                const remainFill = item.querySelector('.fix-fill-remain');
+                const pctNum = item.querySelector('.fix-pct');
+                if (solvedFill) solvedFill.style.width = solvedFill.dataset.pct + "%";
+                if (remainFill) remainFill.style.width = remainFill.dataset.pct + "%";
+                if (pctNum) animateCount(pctNum, parseInt(pctNum.dataset.pct, 10), 1100);
+                fixObserver.unobserve(item);
+            }
+        });
+    }, { threshold: 0.35 });
+    document.querySelectorAll('.fix-item').forEach(f => fixObserver.observe(f));
+
+    // ---------- Myths ----------
+    const myths = [
+        { myth: "\"Hallucination means the model is broken.\"", truth: "It's normal behaviour for a system trained to continue text smoothly. The same mechanism produces the correct answers you like – there's no separate broken part to repair." },
+        { myth: "\"A confident tone means the model is confident.\"", truth: "Tone is a writing style learned from humans and reinforced by training. It carries no information about internal certainty. Only the underlying probabilities do – the wording never does." },
+        { myth: "\"If the answer sounds detailed, it was checked.\"", truth: "Detail is cheap to generate. Invented page numbers, percentages, and dates are common precisely because specific details make a sentence sound more believable." },
+        { myth: "\"RAG (retrieval) eliminates hallucination.\"", truth: "It reduces hallucination a lot by grounding the answer in retrieved text, but the model can still misread a passage or add unsupported detail – and if retrieval returns the wrong document, the answer is grounded in the wrong facts." },
+        { myth: "\"Faithful and factual mean the same thing.\"", truth: "Faithful means consistent with the source given. Factual means true. A perfectly faithful summary of a wrong document is still false." },
+        { myth: "\"Fine-tuning is how you add company knowledge.\"", truth: "Fine-tuning is better at teaching style and behaviour than facts. It's slow to update and can raise hallucination on exactly the new topics you tried to add." }
+    ];
+    const mythWrap = document.getElementById('myth-wrap');
+    myths.forEach(m => {
+        const card = document.createElement('div');
+        card.className = 'myth-card';
+        card.innerHTML = `
+            <div class="myth-front"><i class="fas fa-times-circle"></i><span>${m.myth}</span><span class="hint">tap to see why</span></div>
+            <div class="myth-back"><div class="myth-back-inner"><i class="fas fa-check-circle"></i><span>${m.truth}</span></div></div>`;
+        card.addEventListener('click', () => card.classList.toggle('open'));
+        mythWrap.appendChild(card);
+    });
+</script>
+</body>
+</html>
+

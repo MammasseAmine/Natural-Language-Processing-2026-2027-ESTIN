@@ -1,0 +1,1176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Chapter 10 – Advanced RAG Techniques</title>
+    <link rel="stylesheet" href="../assets/fonts/fonts.css" />
+    <link rel="stylesheet" href="../assets/all.min.css" />
+
+    <!-- Google Fonts -->
+
+    <!-- Font Awesome 6 -->
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f7fc;
+            color: #1e293b;
+            min-height: 100vh;
+            line-height: 1.6;
+        }
+
+        .presentation-card {
+            width: 100%;
+            background: #ffffff;
+            box-shadow: 0 4px 24px rgba(0, 20, 40, 0.06);
+            overflow: hidden;
+        }
+
+        /* ---------- HEADER ---------- */
+        .hero {
+            background: linear-gradient(145deg, #0b2a4a 0%, #1a4a6e 100%);
+            padding: 2rem 3rem;
+            color: #fff;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+        .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+        .hero .chapter-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(4px);
+            padding: 0.3rem 1.5rem;
+            border-radius: 100px;
+            font-size: 0.95rem;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            margin-top: 0.5rem;
+        }
+        .hero .sub {
+            margin-top: 0.9rem;
+            font-size: 0.95rem;
+            color: rgba(255,255,255,0.75);
+        }
+        .lesson-nav {
+            position: absolute; top: 50%; z-index: 2; display: flex; width: 52px; height: 52px;
+            align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 50%; color: #fff; background: rgba(255,255,255,0.08); font-size: 1.35rem;
+            text-decoration: none; transform: translateY(-50%);
+            transition: background .2s ease, border-color .2s ease, transform .2s ease;
+        }
+        .lesson-nav.previous { left: 0.4rem; }
+        .lesson-nav.next { right: 0.4rem; }
+        .lesson-nav:hover, .lesson-nav:focus-visible {
+            border-color: rgba(255,255,255,0.7); background: rgba(255,255,255,0.18);
+            transform: translateY(-50%) scale(1.05);
+        }
+        .lesson-nav:focus-visible { outline: 3px solid #8dc7ed; outline-offset: 3px; }
+
+        /* ---------- PROGRESS BAR ---------- */
+        .progress-track {
+            position: sticky; top: 0; z-index: 50;
+            height: 4px; width: 100%;
+            background: #e6ecf5;
+        }
+        .progress-fill {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, #1a4a6e, #3d7ab0);
+            transition: width 0.1s linear;
+        }
+
+        /* ---------- CONTENT ---------- */
+        .content { padding: 2.5rem 3rem 3rem; width: 100%; }
+
+        .section-title {
+            font-size: 1.35rem; font-weight: 700; margin-bottom: 1.2rem;
+            display: flex; align-items: center; gap: 0.75rem; color: #0b2a4a;
+        }
+        .section-title i { color: #1a4a6e; font-size: 1.4rem; width: 2rem; text-align: center; }
+        .title-line { flex: 1; height: 2px; background: linear-gradient(90deg, #dce5ef, transparent); margin-left: 0.5rem; }
+
+        .eyebrow {
+            font-size: 0.78rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+            color: #3d7ab0; margin-bottom: 0.4rem;
+        }
+
+        /* ---------- FADE-IN ANIMATION ---------- */
+        .fade-up { opacity: 0; transform: translateY(20px); transition: opacity 0.7s ease, transform 0.7s ease; }
+        .fade-up.visible { opacity: 1; transform: translateY(0); }
+
+        /* SVG drawing animation */
+        .draw-svg path, .draw-svg circle, .draw-svg rect, .draw-svg line, .draw-svg ellipse, .draw-svg polyline {
+            stroke-dasharray: 1000; stroke-dashoffset: 1000;
+            transition: stroke-dashoffset 1.5s ease-in-out;
+        }
+        .draw-svg.visible path, .draw-svg.visible circle, .draw-svg.visible rect,
+        .draw-svg.visible line, .draw-svg.visible ellipse, .draw-svg.visible polyline { stroke-dashoffset: 0; }
+
+        /* ---------- CARDS & GRIDS ---------- */
+        .comparison-grid { display: flex; flex-wrap: wrap; gap: 2rem; margin: 1.5rem 0 2rem; }
+        .comp-col { flex: 1; min-width: 280px; background: #f8faff; border-radius: 1rem; padding: 1.5rem; border: 1px solid #e9edf2; }
+        .comp-col h3 { font-weight: 700; color: #0b2a4a; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.4rem; }
+        .comp-col ul { list-style: none; padding: 0; }
+        .comp-col li { padding: 0.4rem 0; border-bottom: 1px solid #eceff5; display: flex; align-items: baseline; gap: 0.5rem; font-size: 0.95rem; }
+        .comp-col li i { color: #1a4a6e; width: 1.2rem; text-align: center; }
+
+        .info-grid { display: flex; flex-wrap: wrap; gap: 1.5rem; margin-bottom: 1.5rem; }
+        .info-card { flex: 1; min-width: 220px; background: #f0f6fe; border-radius: 1rem; padding: 1.2rem; }
+        .info-card i { color: #1a4a6e; font-size: 1.4rem; }
+        .info-card h4 { margin: 0.5rem 0 0.3rem; color: #0b2a4a; }
+        .info-card p { font-size: 0.9rem; }
+
+        .messy-card {
+            background: #fef9f0; border: 1px solid #f0e0c0; border-radius: 1rem;
+            padding: 1.8rem; margin: 1.5rem 0 2rem; position: relative;
+        }
+        .messy-bubble {
+            background: #ffffff; border-radius: 1.5rem 1.5rem 1.5rem 0.5rem; padding: 1.2rem 1.8rem;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.05); max-width: 500px; margin: 0 auto 1.5rem;
+            font-size: 1.15rem; font-family: 'SFMono-Regular', Consolas, monospace; text-align: center;
+        }
+        .annotation { display: flex; flex-wrap: wrap; gap: 1rem; justify-content: center; }
+        .annotation .tag { background: #fff; border: 1px solid #dce5ef; border-radius: 30px; padding: 0.2rem 1rem; font-size: 0.85rem; font-weight: 500; }
+
+        /* ---------- PIPELINE DIAGRAM ---------- */
+        .pipeline-flow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0; margin: 1.5rem 0; }
+        .pipeline-node {
+            background: #f8faff; border: 2px solid #dce5ef; border-radius: 0.8rem;
+            padding: 0.7rem 1rem; font-size: 0.85rem; font-weight: 600; color: #0b2a4a;
+            cursor: pointer; text-align: center; min-width: 130px; transition: all 0.25s ease;
+        }
+        .pipeline-node:hover { border-color: #1a4a6e; transform: translateY(-2px); }
+        .pipeline-node.active { background: #1a4a6e; color: #fff; border-color: #1a4a6e; box-shadow: 0 6px 16px rgba(26,74,110,0.3); }
+        .pipeline-arrow { color: #9db3c9; font-size: 1.2rem; margin: 0 0.4rem; }
+        .pipeline-detail {
+            margin-top: 1.2rem; background: #e6f0fa; border-left: 5px solid #1a4a6e; border-radius: 0.8rem;
+            padding: 1.2rem 1.5rem; font-size: 0.95rem; min-height: 3.5rem;
+        }
+        .pipeline-detail strong { color: #0b2a4a; }
+
+        /* ---------- STEPPER ---------- */
+        .stepper { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 1.2rem 0; }
+        .step-pill {
+            display: flex; align-items: center; gap: 0.6rem; background: #f8faff; border: 1px solid #e9edf2;
+            border-radius: 0.8rem; padding: 0.8rem 1.1rem; cursor: pointer; flex: 1; min-width: 200px; transition: all 0.2s ease;
+        }
+        .step-pill.active { background: #0b2a4a; color: #fff; border-color: #0b2a4a; }
+        .step-pill .num {
+            width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #1a4a6e; color: #fff;
+            display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+        }
+        .step-pill.active .num { background: #fff; color: #0b2a4a; }
+        .step-detail { background: #f8faff; border-radius: 0.8rem; padding: 1.2rem 1.5rem; font-size: 0.95rem; border: 1px solid #e9edf2; }
+
+        /* ---------- MODEL CARDS ---------- */
+        .model-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1.2rem; margin: 1.2rem 0 2rem; }
+        .model-card { background: #fff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem; box-shadow: 0 2px 8px rgba(0,20,40,0.04); }
+        .model-card h4 { color: #0b2a4a; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.5rem; }
+        .model-card .maker { font-size: 0.78rem; color: #6b8299; margin-bottom: 0.6rem; }
+        .model-card ul { list-style: none; font-size: 0.85rem; }
+        .model-card li { padding: 0.2rem 0; }
+        .model-card li i { color: #2f9e6f; margin-right: 0.4rem; width: 1rem; }
+
+        /* ---------- ACCORDION (types of expansion) ---------- */
+        .accordion { margin: 1.2rem 0 2rem; }
+        .acc-item { border: 1px solid #e9edf2; border-radius: 0.9rem; margin-bottom: 0.8rem; overflow: hidden; background: #fff; }
+        .acc-head {
+            display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem 1.3rem;
+            cursor: pointer; background: #f8faff;
+        }
+        .acc-head h4 { color: #0b2a4a; font-size: 1rem; display: flex; align-items: center; gap: 0.6rem; }
+        .acc-head i.fa-chevron-down { transition: transform 0.3s ease; color: #1a4a6e; }
+        .acc-item.open .acc-head i.fa-chevron-down { transform: rotate(180deg); }
+        .acc-body { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; }
+        .acc-item.open .acc-body { max-height: 400px; }
+        .acc-body-inner { padding: 1rem 1.3rem 1.3rem; font-size: 0.92rem; }
+        .word-chip { display: inline-block; background: #eef4fb; border: 1px solid #dce5ef; border-radius: 20px; padding: 0.2rem 0.8rem; margin: 0.2rem; font-family: monospace; font-size: 0.85rem; color: #0b2a4a; }
+        .word-chip.new { background: #fff4e2; border-color: #f0d9a8; color: #92620c; }
+
+        /* ---------- FLIP / REVEAL CARDS (six confusions) ---------- */
+        .reveal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.2rem; margin: 1.2rem 0 2rem; }
+        .reveal-card {
+            background: #fff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.3rem;
+            cursor: pointer; transition: box-shadow 0.25s ease, border-color 0.25s ease; position: relative;
+        }
+        .reveal-card:hover { box-shadow: 0 6px 18px rgba(0,20,40,0.08); }
+        .reveal-card .myth { font-weight: 700; color: #0b2a4a; display: flex; gap: 0.6rem; align-items: flex-start; }
+        .reveal-card .myth i.fa-question { color: #c96b3c; }
+        .reveal-card .hint { font-size: 0.8rem; color: #8ba0b5; margin-top: 0.6rem; font-style: italic; }
+        .reveal-card .answer {
+            max-height: 0; overflow: hidden; transition: max-height 0.4s ease, opacity 0.3s ease; opacity: 0;
+            font-size: 0.88rem; color: #37506b; margin-top: 0; border-top: 0 solid #e9edf2;
+        }
+        .reveal-card.open .answer { max-height: 300px; opacity: 1; margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px dashed #dce5ef; }
+        .reveal-card.open .hint { display: none; }
+        .reveal-card.open { border-color: #2f9e6f; }
+        .reveal-card .badge-correct { display: none; font-size: 0.72rem; font-weight: 700; color: #2f9e6f; letter-spacing: 0.04em; text-transform: uppercase; }
+        .reveal-card.open .badge-correct { display: inline-block; margin-top: 0.6rem; }
+
+        /* ---------- GUARDRAIL CARDS ---------- */
+        .guard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.2rem; margin: 1.2rem 0 2rem; }
+        .guard-card { background: #f8faff; border-radius: 1rem; padding: 1.2rem; border: 1px solid #e9edf2; }
+        .guard-card .g-title { font-weight: 700; color: #0b2a4a; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+        .guard-card .g-title i { color: #1a4a6e; }
+        .guard-card p { font-size: 0.85rem; color: #45607c; }
+
+        /* ---------- INTUITION / TAKEAWAY BOXES ---------- */
+        .intuition-box {
+            background: #fff8ec; border: 1px solid #f0e0c0; border-radius: 1rem; padding: 1.4rem 1.6rem;
+            margin: 1.5rem 0 2rem; display: flex; gap: 1rem; align-items: flex-start;
+        }
+        .intuition-box i { color: #c98a1f; font-size: 1.4rem; margin-top: 0.2rem; }
+        .intuition-box p { font-size: 0.95rem; }
+
+        .takeaway-box { background: #e6f0fa; border-radius: 1rem; padding: 1.5rem; border-left: 5px solid #1a4a6e; }
+        .takeaway-box p { font-weight: 500; font-size: 1.05rem; }
+
+        /* ---------- QUIZ ---------- */
+        .quiz-box { background: #f8faff; border: 1px solid #e9edf2; border-radius: 1rem; padding: 1.4rem 1.6rem; margin: 1.2rem 0 2rem; }
+        .quiz-box .q { font-weight: 700; color: #0b2a4a; margin-bottom: 0.9rem; }
+        .quiz-btn {
+            background: #1a4a6e; color: #fff; border: none; border-radius: 0.6rem; padding: 0.6rem 1.2rem;
+            font-size: 0.88rem; font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif;
+        }
+        .quiz-btn:hover { background: #0b2a4a; }
+        .quiz-answer { max-height: 0; overflow: hidden; transition: max-height 0.4s ease; font-size: 0.92rem; color: #37506b; }
+        .quiz-answer.open { max-height: 300px; margin-top: 1rem; padding-top: 1rem; border-top: 1px dashed #dce5ef; }
+
+        /* ---------- RANKING TABLES ---------- */
+        .rank-table-wrap { flex: 1; min-width: 260px; background: #f8faff; border-radius: 1rem; padding: 1.2rem 1.4rem; border: 1px solid #e9edf2; }
+        .rank-table-wrap h4 { color: #0b2a4a; margin-bottom: 0.8rem; display: flex; align-items: center; gap: 0.5rem; font-size: 0.95rem; }
+        .rank-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        .rank-table th { text-align: left; color: #6b8299; font-weight: 600; padding: 0.4rem 0.5rem; border-bottom: 2px solid #dce5ef; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.03em; }
+        .rank-table td { padding: 0.55rem 0.5rem; border-bottom: 1px solid #eceff5; color: #1e293b; }
+        .rank-table td:first-child { font-weight: 700; color: #1a4a6e; width: 2rem; }
+        .rank-table.desired td:first-child { color: #2f9e6f; }
+        .term-list { list-style: none; margin: 0.8rem 0 0; }
+        .term-list li { padding: 0.3rem 0; font-size: 0.92rem; display: flex; align-items: center; gap: 0.5rem; }
+        .term-list li i { color: #1a4a6e; font-size: 0.6rem; }
+
+        /* ---------- CODE-LIKE PILL FOR EXAMPLES ---------- */
+        .example-line { background: #0b2a4a; color: #cfe4fb; font-family: monospace; font-size: 0.85rem; padding: 0.6rem 1rem; border-radius: 0.5rem; display: inline-block; margin: 0.2rem 0; }
+        .arrow-down { text-align: center; color: #9db3c9; font-size: 1.1rem; margin: 0.2rem 0; }
+
+        /* ---------- LIVE EXPANSION DEMO ---------- */
+        .demo-card { background: #fff; border: 1px solid #e6ecf5; border-radius: 1.2rem; padding: 1.8rem; box-shadow: 0 4px 18px rgba(0,20,40,0.05); }
+        .query-label, .expanded-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; color: #8ba0b5; text-transform: uppercase; margin-bottom: 0.5rem; }
+        .query-text { font-size: 1.15rem; font-weight: 700; color: #0b2a4a; margin-bottom: 1.4rem; }
+        .term-toggle-row { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-bottom: 1.5rem; }
+        .term-btn {
+            background: #fff; border: 1.5px solid #dce5ef; color: #1a4a6e; border-radius: 2rem;
+            padding: 0.55rem 1.2rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            font-family: 'Inter', sans-serif; transition: all 0.2s ease;
+        }
+        .term-btn:hover { border-color: #1a4a6e; }
+        .term-btn.active { background: #0b2a4a; border-color: #0b2a4a; color: #fff; }
+        .chip-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.7rem; min-height: 2.2rem; }
+        .qterm-chip { background: #0b2a4a; color: #fff; font-family: monospace; font-weight: 700; font-size: 0.85rem; padding: 0.4rem 1rem; border-radius: 0.6rem; }
+        .doc-list { display: flex; flex-direction: column; gap: 0.9rem; margin-bottom: 1.7rem; }
+        .doc-row {
+            display: flex; align-items: flex-start; gap: 1rem; background: #fff; border: 1.5px solid #e9edf2;
+            border-radius: 0.9rem; padding: 1rem 1.2rem; transition: all 0.3s ease;
+        }
+        .doc-row.relevant { background: #eafaf0; border-color: #2f9e6f; }
+        .doc-row.distractor { background: #fdecec; border-color: #c0392b; }
+        .rank-badge {
+            width: 1.9rem; height: 1.9rem; border-radius: 50%; background: #0b2a4a; color: #fff;
+            display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0;
+        }
+        .rank-badge.relevant { background: #2f9e6f; }
+        .rank-badge.distractor { background: #c0392b; }
+        .doc-body { flex: 1; }
+        .doc-title { font-family: monospace; font-size: 0.8rem; color: #6b8299; margin-bottom: 0.3rem; }
+        .doc-text { font-size: 0.9rem; color: #33475b; }
+        .doc-text mark.hl { background: #fde68a; color: #5a4300; padding: 0 0.15rem; border-radius: 0.2rem; }
+        .doc-score { font-weight: 700; color: #1a4a6e; font-size: 0.95rem; white-space: nowrap; }
+        .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1rem; background: #f8faff; border-radius: 1rem; padding: 1.3rem 1.4rem; }
+        .stat-label { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; color: #8ba0b5; text-transform: uppercase; margin-bottom: 0.3rem; }
+        .stat-value { font-size: 1.7rem; font-weight: 700; color: #0b2a4a; }
+        .stat-sub { font-size: 0.78rem; color: #6b8299; margin-top: 0.2rem; }
+        .stat-sub.good { color: #2f9e6f; }
+        .stat-sub.bad { color: #c0392b; }
+
+        /* ---------- LLM QUERY REPAIR TABS ---------- */
+        .llm-tabs { display: flex; gap: 1.6rem; border-bottom: 2px solid #e9edf2; margin-bottom: 1.6rem; flex-wrap: wrap; }
+        .llm-tab {
+            background: none; border: none; padding: 0.7rem 0.1rem; font-size: 0.92rem; font-weight: 600; color: #6b8299;
+            cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -2px; font-family: 'Inter', sans-serif; transition: color 0.2s ease;
+        }
+        .llm-tab:hover { color: #1a4a6e; }
+        .llm-tab.active { color: #0b2a4a; border-bottom-color: #1a4a6e; }
+        .ba-grid { display: flex; flex-wrap: wrap; gap: 1.2rem; margin-bottom: 1.3rem; }
+        .ba-box { flex: 1; min-width: 260px; border-radius: 1rem; padding: 1.3rem 1.4rem; }
+        .ba-box.before { background: #f4f6fa; border: 1px solid #e5e9f0; }
+        .ba-box.after { background: #f0fbf5; border: 1px solid #cdeedb; }
+        .ba-label { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 0.7rem; }
+        .ba-label.before { color: #c0574a; }
+        .ba-label.after { color: #2f9e6f; }
+        .ba-box p { font-weight: 600; color: #0b2a4a; font-size: 0.95rem; }
+        .ba-box ol { padding-left: 1.2rem; margin: 0; font-weight: 600; color: #0b2a4a; font-size: 0.95rem; }
+        .ba-box ol li { margin-bottom: 0.4rem; }
+        .prompt-label { font-weight: 700; color: #0b2a4a; margin-bottom: 0.7rem; font-size: 0.95rem; }
+        .prompt-box { background: #0b2a4a; color: #cfe4fb; font-family: monospace; font-size: 0.88rem; padding: 1rem 1.3rem; border-radius: 0.7rem; line-height: 1.5; margin-bottom: 1.3rem; }
+        .insight-box { background: #fff8ec; border-left: 5px solid #e8a83c; border-radius: 0.6rem; padding: 1.1rem 1.4rem; font-size: 0.92rem; color: #5a4a2e; }
+
+        /* ---------- SYMPTOM PICKER ---------- */
+        .picker-panel { background: #fff; border: 1px solid #e6ecf5; border-radius: 1.2rem; padding: 1.8rem; box-shadow: 0 4px 18px rgba(0,20,40,0.05); }
+        .picker-title { font-weight: 700; color: #0b2a4a; margin-bottom: 1.1rem; font-size: 1rem; }
+        .picker-btnrow { display: flex; flex-wrap: wrap; gap: 0.7rem; margin-bottom: 1.5rem; }
+        .picker-btn {
+            background: #fff; border: 1.5px solid #dce5ef; color: #1a4a6e; border-radius: 2rem;
+            padding: 0.6rem 1.1rem; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+            font-family: 'Inter', sans-serif; transition: all 0.2s ease; text-align: left;
+        }
+        .picker-btn:hover { border-color: #1a4a6e; }
+        .picker-btn.active { background: #0b2a4a; border-color: #0b2a4a; color: #fff; }
+        .picker-out { background: #0b2a4a; border-radius: 0.9rem; padding: 1.5rem 1.7rem; }
+        .picker-fix-row { display: flex; align-items: center; gap: 0.7rem; margin-bottom: 0.8rem; flex-wrap: wrap; }
+        .picker-fix-pill { background: #fff4d6; color: #8a6103; font-family: monospace; font-weight: 700; font-size: 0.72rem; padding: 0.3rem 0.75rem; border-radius: 999px; letter-spacing: 0.05em; }
+        .picker-fix-title { font-weight: 700; font-size: 1.05rem; }
+        .picker-out p { font-size: 0.92rem; line-height: 1.65; color: #cfe4fb; margin: 0; }
+        .picker-out p b { color: #fff; }
+        .picker-out p em { color: #fbe4c9; }
+
+        /* ---------- RESPONSIVE ---------- */
+        @media (max-width: 768px) {
+            .hero { padding: 1.8rem 1.5rem; }
+            .hero h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); }
+            .content { padding: 1.8rem 1.5rem; }
+            .pipeline-flow { flex-direction: column; }
+            .pipeline-arrow { transform: rotate(90deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+
+    <div class="presentation-card">
+
+        <!-- Header -->
+        <header class="hero">
+            <a class="lesson-nav previous" href="Data%20Ingestion%20%C2%B7%20Chunking%20%C2%B7%20Querying.html" aria-label="Previous lesson" title="Previous lesson">
+                <i class="fas fa-chevron-left" aria-hidden="true"></i>
+            </a>
+            <a class="lesson-nav next" href="../NLP Agents and Autonomous Systems/Chapter_11.html" aria-label="Next lesson" title="Next lesson">
+                <i class="fas fa-chevron-right" aria-hidden="true"></i>
+            </a>
+            <h1>Re-ranking, Query Expansion</h1>
+            <div class="chapter-badge">Smarter Search, Sharper Answers</div>
+        </header>
+
+        <div class="content">
+
+            <!-- 1. Why Advanced Retrieval Matters -->
+            <div class="section-title fade-up"><i class="fas fa-circle-question"></i> Why Advanced Retrieval Matters<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p style="margin-bottom: 1.2rem;">Consider the following user query:</p>
+                <p style="text-align:center; margin-bottom: 1.4rem;"><span class="example-line">"How does BERT differ from GPT?"</span></p>
+                <p style="margin-bottom: 0.8rem;">Suppose a vector search retrieves these documents:</p>
+            </div>
+
+            <div class="comparison-grid fade-up" style="margin: 0 0 1.2rem;">
+                <div class="rank-table-wrap">
+                    <h4><i class="fas fa-magnifying-glass"></i> What the Search Returns</h4>
+                    <table class="rank-table">
+                        <tr><th>Rank</th><th>Retrieved Document</th></tr>
+                        <tr><td>1</td><td>Introduction to BERT</td></tr>
+                        <tr><td>2</td><td>Transformer Architecture</td></tr>
+                        <tr><td>3</td><td>GPT Models Overview</td></tr>
+                        <tr><td>4</td><td>Fine-Tuning BERT</td></tr>
+                        <tr><td>5</td><td>Attention Mechanisms</td></tr>
+                    </table>
+                </div>
+                <div class="rank-table-wrap">
+                    <h4><i class="fas fa-star"></i> What the Answer Actually Needs</h4>
+                    <table class="rank-table desired">
+                        <tr><th>Rank</th><th>Desired Document</th></tr>
+                        <tr><td>1</td><td>GPT Models Overview</td></tr>
+                        <tr><td>2</td><td>Introduction to BERT</td></tr>
+                        <tr><td>3</td><td>Transformer Architecture</td></tr>
+                        <tr><td>4</td><td>Fine-Tuning BERT</td></tr>
+                        <tr><td>5</td><td>Attention Mechanisms</td></tr>
+                    </table>
+                </div>
+            </div>
+
+            <div class="fade-up">
+                <p style="margin-bottom: 1.2rem;">
+                    The vector similarity search ranks documents by embedding similarity, not by true relevance – the document that best answers
+                    the question, <em>GPT Models Overview</em>, sits in third place instead of first. A better ranking leads to better context
+                    selection, and therefore better generated answers. This is precisely the role of <strong>re-ranking</strong>.
+                </p>
+                <p style="margin-bottom: 0.8rem;">Similarly, a user may ask:</p>
+                <p style="text-align:center; margin-bottom: 1rem;"><span class="example-line">"How can I make an NLP model understand context better?"</span></p>
+                <p style="margin-bottom: 0.4rem;">Relevant documents may contain terms such as:</p>
+                <ul class="term-list">
+                    <li><i class="fas fa-circle"></i> Transformers</li>
+                    <li><i class="fas fa-circle"></i> Self-attention</li>
+                    <li><i class="fas fa-circle"></i> Contextual embeddings</li>
+                    <li><i class="fas fa-circle"></i> BERT</li>
+                    <li><i class="fas fa-circle"></i> RoBERTa</li>
+                </ul>
+                <p style="margin: 1rem 0 1.5rem;">
+                    Because the user did not explicitly mention these terms, retrieval may fail. This is where <strong>query expansion</strong>
+                    becomes useful.
+                </p>
+            </div>
+            <div class="info-grid fade-up">
+                <div class="info-card">
+                    <i class="fas fa-sort"></i>
+                    <h4>Problem 1 – Wrong order</h4>
+                    <p>The right document is retrieved, but it is buried below weaker ones. <strong>Re-ranking</strong> fixes this.</p>
+                </div>
+                <div class="info-card">
+                    <i class="fas fa-magnifying-glass"></i>
+                    <h4>Problem 2 – Missing words</h4>
+                    <p>The right document is never retrieved, because it uses different words. <strong>Query expansion</strong> fixes this.</p>
+                </div>
+            </div>
+            <p class="fade-up" style="text-align: center; color: #475569; font-style: italic;">
+                A better ranking and a wider net both lead to better context – and better context means better answers from the model.
+            </p>
+
+            <!-- 2. Re-ranking -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-arrow-up-wide-short"></i> Re-ranking<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>Re-ranking is a second look at your search results. A fast search first grabs many possible documents. Then a slower, smarter
+                model studies each one closely and moves the truly relevant ones to the top.</p>
+            </div>
+
+            <div class="section-title fade-up" style="font-size: 1.05rem; margin-top: 1.6rem;"><i class="fas fa-diagram-project"></i> Two Stages, Two Jobs</div>
+            <div class="comparison-grid fade-up">
+                <div class="comp-col">
+                    <h3><i class="fas fa-bolt"></i> Stage 1 – Fast Retrieval</h3>
+                    <p style="font-size:0.9rem; margin-bottom:0.8rem;">A vector database scans everything and grabs the top candidates. Speed is the priority here.</p>
+                    <div style="text-align:center;">
+                        <span class="example-line">Query</span>
+                        <div class="arrow-down"><i class="fas fa-arrow-down"></i></div>
+                        <span class="example-line">Vector Search</span>
+                        <div class="arrow-down"><i class="fas fa-arrow-down"></i></div>
+                        <span class="example-line">Top 20 Documents</span>
+                    </div>
+                </div>
+                <div class="comp-col">
+                    <h3><i class="fas fa-crosshairs"></i> Stage 2 – Re-ranking</h3>
+                    <p style="font-size:0.9rem; margin-bottom:0.8rem;">A more careful (and more expensive) model studies those 20 documents one by one. Accuracy is the priority here.</p>
+                    <div style="text-align:center;">
+                        <span class="example-line">Top 20 Documents</span>
+                        <div class="arrow-down"><i class="fas fa-arrow-down"></i></div>
+                        <span class="example-line">Re-ranking Model</span>
+                        <div class="arrow-down"><i class="fas fa-arrow-down"></i></div>
+                        <span class="example-line">Top 5 Documents</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="intuition-box fade-up">
+                <i class="fas fa-lightbulb"></i>
+                <p><strong>Why this works:</strong> a normal search squeezes a whole document into a single vector – a list of numbers – before
+                comparing it to your query. That squeezing loses detail. A re-ranker instead reads the <em>full</em> query text and the <em>full</em>
+                document text together, so it can catch word interactions and meaning that the vector compressed away.</p>
+            </div>
+
+            <!-- 3. Cross-Encoder -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-code-compare"></i> Cross-Encoders – the Most Popular Re-ranker<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>A cross-encoder does not turn the query and the document into two separate vectors. It reads them <strong>together, at the same
+                time</strong>, and hands back one relevance score.</p>
+            </div>
+
+            <div class="venn-container fade-up" style="display:flex; justify-content:center; margin: 1.8rem 0;">
+                <svg class="draw-svg" width="520" height="170" viewBox="0 0 520 170" xmlns="http://www.w3.org/2000/svg">
+                    <rect x="10" y="60" width="70" height="50" rx="8" fill="rgba(26,74,110,0.08)" stroke="#1a4a6e" stroke-width="2"/>
+                    <text x="45" y="90" font-size="11" fill="#0b2a4a" text-anchor="middle" font-weight="700">[CLS]</text>
+                    <rect x="95" y="60" width="120" height="50" rx="8" fill="rgba(26,74,110,0.08)" stroke="#1a4a6e" stroke-width="2"/>
+                    <text x="155" y="90" font-size="11" fill="#0b2a4a" text-anchor="middle" font-weight="700">Query</text>
+                    <rect x="230" y="60" width="60" height="50" rx="8" fill="rgba(26,74,110,0.08)" stroke="#1a4a6e" stroke-width="2"/>
+                    <text x="260" y="90" font-size="11" fill="#0b2a4a" text-anchor="middle" font-weight="700">[SEP]</text>
+                    <rect x="305" y="60" width="140" height="50" rx="8" fill="rgba(11,42,74,0.08)" stroke="#0b2a4a" stroke-width="2"/>
+                    <text x="375" y="90" font-size="11" fill="#0b2a4a" text-anchor="middle" font-weight="700">Document</text>
+                    <line x1="45" y1="60" x2="45" y2="15" stroke="#9db3c9" stroke-width="2"/>
+                    <line x1="375" y1="60" x2="375" y2="15" stroke="#9db3c9" stroke-width="2"/>
+                    <line x1="45" y1="15" x2="375" y2="15" stroke="#9db3c9" stroke-width="2"/>
+                    <text x="210" y="10" font-size="10" fill="#6b8299" text-anchor="middle">read together by one Transformer</text>
+                </svg>
+            </div>
+            <p class="fade-up" style="text-align:center; font-size:0.9rem; color:#475569;">
+                Example input: <span class="example-line" style="margin:0.3rem;">"How does BERT differ from GPT?" [SEP] "GPT is an autoregressive transformer…"</span>
+                → output: <span class="example-line" style="background:#0b3d24;color:#a6f0c6;">Relevance Score = 0.97</span>
+            </p>
+
+            <div class="section-title fade-up" style="font-size: 1.05rem; margin-top: 2rem;"><i class="fas fa-list-ol"></i> The Re-ranking Workflow <span style="font-weight:400; font-size:0.8rem; color:#8ba0b5; margin-left:0.5rem;">(click a step)</span></div>
+            <div class="stepper fade-up" id="workflowStepper">
+                <div class="step-pill active" data-step="0"><span class="num">1</span> Retrieve candidates</div>
+                <div class="step-pill" data-step="1"><span class="num">2</span> Compute scores</div>
+                <div class="step-pill" data-step="2"><span class="num">3</span> Sort by score</div>
+                <div class="step-pill" data-step="3"><span class="num">4</span> Keep the best</div>
+            </div>
+            <div class="step-detail fade-up" id="workflowDetail">
+                A vector database returns the <strong>top 20 documents</strong> for the query. This first pass only needs to be fast, not perfect.
+            </div>
+
+            <div class="section-title fade-up" style="font-size: 1.05rem; margin-top: 2rem;"><i class="fas fa-star"></i> Popular Re-ranking Models</div>
+            <div class="model-grid fade-up">
+                <div class="model-card">
+                    <h4><i class="fas fa-cube"></i> BGE Reranker</h4>
+                    <div class="maker">By BAAI · bge-reranker-base / -large</div>
+                    <ul><li><i class="fas fa-check"></i> High accuracy</li><li><i class="fas fa-check"></i> Open source</li><li><i class="fas fa-check"></i> Multilingual</li></ul>
+                </div>
+                <div class="model-card">
+                    <h4><i class="fas fa-cloud"></i> Cohere Rerank</h4>
+                    <div class="maker">Commercial API</div>
+                    <ul><li><i class="fas fa-check"></i> State-of-the-art results</li><li><i class="fas fa-check"></i> Easy to plug in</li></ul>
+                </div>
+                <div class="model-card">
+                    <h4><i class="fas fa-atom"></i> MonoBERT</h4>
+                    <div class="maker">Built on BERT</div>
+                    <ul><li><i class="fas fa-check"></i> Widely used in IR research</li></ul>
+                </div>
+                <div class="model-card">
+                    <h4><i class="fas fa-atom"></i> MonoT5</h4>
+                    <div class="maker">Built on T5</div>
+                    <ul><li><i class="fas fa-check"></i> Scores documents by generating text</li></ul>
+                </div>
+            </div>
+
+            <!-- 4. Bi vs Cross -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-scale-balanced"></i> Bi-Encoder vs Cross-Encoder<span class="title-line"></span></div>
+            <div class="comparison-grid fade-up">
+                <div class="comp-col">
+                    <h3><i class="fas fa-bolt"></i> Bi-Encoder</h3>
+                    <p style="font-size:0.85rem; color:#6b8299; margin-bottom:0.6rem;">Query → Encoder → Vector<br>Document → Encoder → Vector<br>compared by Cosine Similarity</p>
+                    <ul>
+                        <li><i class="fas fa-plus"></i> Extremely fast</li>
+                        <li><i class="fas fa-plus"></i> Scales to millions of documents</li>
+                        <li><i class="fas fa-minus"></i> Lower precision</li>
+                    </ul>
+                </div>
+                <div class="comp-col">
+                    <h3><i class="fas fa-crosshairs"></i> Cross-Encoder</h3>
+                    <p style="font-size:0.85rem; color:#6b8299; margin-bottom:0.6rem;">(Query + Document) → Transformer → Relevance Score</p>
+                    <ul>
+                        <li><i class="fas fa-plus"></i> High precision</li>
+                        <li><i class="fas fa-minus"></i> Computationally expensive</li>
+                        <li><i class="fas fa-minus"></i> Cannot pre-compute or cache scores</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="intuition-box fade-up">
+                <i class="fas fa-brain"></i>
+                <p><strong>Picture it:</strong> a bi-encoder is like two people separately writing a summary – one of your question, one of a book –
+                and then comparing the two summaries. A cross-encoder is like one person reading the question and the book side by side,
+                underlining the matching parts, and judging relevance from the full picture.</p>
+            </div>
+
+            <!-- 5. Query Expansion -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-arrows-left-right-to-line"></i> Query Expansion<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>Query expansion adds extra words, concepts, or rewordings to your question <em>before</em> the search runs. The goal is to catch
+                documents that describe the same idea using different vocabulary.</p>
+            </div>
+            <div class="fade-up" style="text-align:center; margin: 1.5rem 0;">
+                <span class="example-line">heart attack treatment</span>
+                <div class="arrow-down"><i class="fas fa-arrow-down"></i> may miss documents written as</div>
+                <span class="example-line" style="background:#3d1a1a;color:#f5c6c6;">myocardial infarction · cardiac arrest · coronary disease</span>
+            </div>
+            <div class="comparison-grid fade-up" style="margin-top:0.5rem;">
+                <div class="comp-col" style="text-align:center;">
+                    <h3 style="justify-content:center;"><i class="fas fa-arrow-down"></i> Without Expansion</h3>
+                    <p style="font-size:1.3rem; font-weight:700; color:#b5493f;">Recall ↓</p>
+                </div>
+                <div class="comp-col" style="text-align:center;">
+                    <h3 style="justify-content:center;"><i class="fas fa-arrow-up"></i> With Expansion</h3>
+                    <p style="font-size:1.3rem; font-weight:700; color:#2f9e6f;">Recall ↑</p>
+                </div>
+            </div>
+
+            <div class="section-title fade-up" style="font-size: 1.05rem; margin-top: 1.6rem;"><i class="fas fa-expand"></i> Four Ways to Expand a Query <span style="font-weight:400; font-size:0.8rem; color:#8ba0b5; margin-left:0.5rem;">(click to open)</span></div>
+            <div class="accordion fade-up" id="expansionAccordion">
+                <div class="acc-item open">
+                    <div class="acc-head"><h4><i class="fas fa-book"></i> Synonym Expansion</h4><i class="fas fa-chevron-down"></i></div>
+                    <div class="acc-body"><div class="acc-body-inner">
+                        Swap in words that mean the same thing.<br><br>
+                        <span class="word-chip">car</span> <i class="fas fa-arrow-right" style="color:#9db3c9;"></i>
+                        <span class="word-chip">car</span><span class="word-chip new">automobile</span><span class="word-chip new">vehicle</span>
+                    </div></div>
+                </div>
+                <div class="acc-item">
+                    <div class="acc-head"><h4><i class="fas fa-robot"></i> Semantic Expansion</h4><i class="fas fa-chevron-down"></i></div>
+                    <div class="acc-body"><div class="acc-body-inner">
+                        An LLM adds related concepts, not just synonyms.<br><br>
+                        <span class="word-chip">NLP context understanding</span> <i class="fas fa-arrow-right" style="color:#9db3c9;"></i>
+                        <span class="word-chip new">transformers</span><span class="word-chip new">attention</span><span class="word-chip new">contextual embeddings</span><span class="word-chip new">BERT</span><span class="word-chip new">RoBERTa</span>
+                    </div></div>
+                </div>
+                <div class="acc-item">
+                    <div class="acc-head"><h4><i class="fas fa-diagram-project"></i> Knowledge-Based Expansion</h4><i class="fas fa-chevron-down"></i></div>
+                    <div class="acc-body"><div class="acc-body-inner">
+                        Terms come from an outside knowledge source – a knowledge graph, Wikidata, or DBpedia.<br><br>
+                        <span class="word-chip">COVID-19</span> <i class="fas fa-arrow-right" style="color:#9db3c9;"></i>
+                        <span class="word-chip new">Coronavirus</span><span class="word-chip new">SARS-CoV-2</span><span class="word-chip new">Pandemic</span>
+                    </div></div>
+                </div>
+                <div class="acc-item">
+                    <div class="acc-head"><h4><i class="fas fa-user-check"></i> User Intent Expansion</h4><i class="fas fa-chevron-down"></i></div>
+                    <div class="acc-body"><div class="acc-body-inner">
+                        The system guesses what you probably meant and adds those angles.<br><br>
+                        <span class="word-chip">Python lists</span> <i class="fas fa-arrow-right" style="color:#9db3c9;"></i>
+                        <span class="word-chip new">Python programming</span><span class="word-chip new">list comprehension</span><span class="word-chip new">data structures</span>
+                    </div></div>
+                </div>
+            </div>
+
+            <!-- Try it: interactive expansion demo -->
+            <div class="section-title fade-up" style="margin-top: 2rem;"><i class="fas fa-flask"></i> Try It: Expansion on a Failing Query<span class="title-line"></span></div>
+            <p class="fade-up" style="margin-bottom: 1.2rem; color: #475569;">
+                The question below returns the wrong passage. Add expansion terms one group at a time and watch the ranking move.
+            </p>
+            <div class="demo-card fade-up">
+                <div class="query-label">Query</div>
+                <div class="query-text">"how many sick days do I get?"</div>
+
+                <div class="term-toggle-row" id="termToggleRow">
+                    <button class="term-btn" data-group="syn">+ Synonyms</button>
+                    <button class="term-btn" data-group="dom">+ Domain terms</button>
+                    <button class="term-btn" data-group="form">+ Formal wording</button>
+                    <button class="term-btn" data-group="rel">+ Related concepts</button>
+                </div>
+
+                <div class="expanded-label">Expanded query sent to BM25</div>
+                <div class="chip-row" id="chipRow"></div>
+
+                <div class="doc-list" id="docList"></div>
+
+                <div class="stats-row">
+                    <div class="stat-box">
+                        <div class="stat-label">Rank of the correct passage</div>
+                        <div class="stat-value" id="statRank">–</div>
+                        <div class="stat-sub bad" id="statRankSub">still below the wrong one</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Terms in query</div>
+                        <div class="stat-value" id="statTerms">4</div>
+                        <div class="stat-sub">after stopword removal</div>
+                    </div>
+                    <div class="stat-box">
+                        <div class="stat-label">Precision@3</div>
+                        <div class="stat-value" id="statPrecision">–</div>
+                        <div class="stat-sub">relevant among top 3</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. LLM rewriting + Multi-query -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-pen-fancy"></i> Letting an LLM Rewrite the Query<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>Modern RAG systems often ask an LLM to turn one question into several search-friendly versions. Each version is searched on its
+                own, and the results are merged together.</p>
+            </div>
+            <div class="fade-up" style="text-align:center; margin:1.2rem 0;">
+                <span class="example-line">How can I improve chatbot memory?</span>
+                <div class="arrow-down"><i class="fas fa-arrow-down"></i> LLM rewrites into</div>
+            </div>
+            <div class="info-grid fade-up">
+                <div class="info-card"><i class="fas fa-quote-left"></i><p style="margin-top:0.5rem;">Methods for long-term memory in chatbots</p></div>
+                <div class="info-card"><i class="fas fa-quote-left"></i><p style="margin-top:0.5rem;">Conversation memory techniques</p></div>
+                <div class="info-card"><i class="fas fa-quote-left"></i><p style="margin-top:0.5rem;">Persistent memory in LLM agents</p></div>
+                <div class="info-card"><i class="fas fa-quote-left"></i><p style="margin-top:0.5rem;">Context management in AI assistants</p></div>
+            </div>
+
+            <!-- Five ways an LLM can repair a question -->
+            <div class="section-title fade-up" style="margin-top: 2rem;"><i class="fas fa-wand-magic-sparkles"></i> Five Ways an LLM Can Repair a Question<span class="title-line"></span></div>
+            <p class="fade-up" style="margin-bottom: 1.4rem; color: #475569;">
+                Expansion adds words. Rewriting changes the question itself. Each tab below is a different transformation,
+                with the prompt that produces it and the case it rescues.
+            </p>
+            <div class="llm-tabs fade-up" id="llmTabs">
+                <button class="llm-tab" data-tab="normalise">Normalise</button>
+                <button class="llm-tab active" data-tab="decompose">Decompose</button>
+                <button class="llm-tab" data-tab="stepback">Step back</button>
+                <button class="llm-tab" data-tab="disambiguate">Disambiguate</button>
+                <button class="llm-tab" data-tab="dereference">De-reference</button>
+            </div>
+            <div class="fade-up" id="llmTabContent"></div>
+
+            <div class="section-title fade-up" style="font-size: 1.05rem; margin-top: 1.6rem;"><i class="fas fa-code-branch"></i> Multi-Query Retrieval</div>
+            <div class="fade-up">
+                <p>Instead of searching once with question <strong>Q</strong>, generate several versions – Q1 through Q5 – search with each one,
+                merge every result list, and remove duplicates.</p>
+            </div>
+            <p class="fade-up" style="text-align:center; font-size:0.9rem; color:#475569; margin-top:0.6rem;">
+                Example: <em>"What are transformers?"</em> becomes <em>Transformer neural networks</em>, <em>Self-attention architecture</em>,
+                <em>Sequence modeling with transformers</em>, and <em>Attention-based language models</em> – often a real boost to recall.
+            </p>
+
+            <!-- 7. HyDE -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-file-circle-question"></i> HyDE – Hypothetical Document Embeddings<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>HyDE flips the usual order. Instead of searching directly with your question, it first asks an LLM to <strong>write a
+                hypothetical answer</strong>, embeds that made-up answer, and searches with <em>that</em> embedding instead.</p>
+            </div>
+            <div class="fade-up" style="text-align:center; margin:1.2rem 0;">
+                <span class="example-line">What causes climate change?</span>
+                <div class="arrow-down"><i class="fas fa-arrow-down"></i> LLM imagines an answer</div>
+                <span class="example-line" style="max-width:90%; white-space:normal;">"Climate change is primarily caused by greenhouse gases…"</span>
+                <div class="arrow-down"><i class="fas fa-arrow-down"></i> that imagined answer is embedded and used to search</div>
+            </div>
+            <div class="info-grid fade-up">
+                <div class="info-card"><i class="fas fa-bullseye"></i><h4>Better semantic retrieval</h4></div>
+                <div class="info-card"><i class="fas fa-arrow-trend-up"></i><h4>Improved recall</h4></div>
+                <div class="info-card"><i class="fas fa-brain"></i><h4>More context-aware search</h4></div>
+            </div>
+
+            <!-- 8. Guardrails -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-shield-halved"></i> Guardrails That Actually Work<span class="title-line"></span></div>
+            <div class="guard-grid fade-up">
+                <div class="guard-card">
+                    <div class="g-title"><i class="fas fa-weight-hanging"></i> Weight added terms below the original</div>
+                    <p>Never let expansion terms count as much as the user's own words. A common split gives the original query 60–70% of the total weight – the same idea as λ in RM3.</p>
+                </div>
+                <div class="guard-card">
+                    <div class="g-title"><i class="fas fa-ban"></i> Cap the number of terms</div>
+                    <p>Gains flatten after roughly 10–20 added terms, then turn negative. More terms mostly buy extra latency and topic drift.</p>
+                </div>
+                <div class="guard-card">
+                    <div class="g-title"><i class="fas fa-anchor"></i> Keep the original query in the mix</div>
+                    <p>Always search with the un-expanded query too, then fuse the results. If expansion drifts off-topic, the original list anchors the outcome – the single cheapest safety net.</p>
+                </div>
+                <div class="guard-card">
+                    <div class="g-title"><i class="fas fa-broom"></i> Let a re-ranker clean up after</div>
+                    <p>Expansion is allowed to be a little sloppy if a precise second stage follows it. Recall-first, then precision-second – that division of labour is the core design of advanced RAG.</p>
+                </div>
+            </div>
+
+            <!-- 9. Full Pipeline -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-route"></i> A Real-World Advanced RAG Pipeline<span class="title-line"></span></div>
+            <p class="fade-up" style="margin-bottom:1rem; font-size:0.9rem; color:#6b8299;">Click any stage below to see what it does.</p>
+            <div class="pipeline-flow fade-up" id="pipelineFlow">
+                <div class="pipeline-node active" data-idx="0">User Query</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="1">LLM Query Rewriter</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="2">Expanded Queries</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="3">Hybrid Retrieval<br><span style="font-weight:400;font-size:0.72rem;">(Dense + BM25)</span></div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="4">Top 50 Docs</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="5">Cross-Encoder Re-ranking</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="6">Top 10 Docs</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="7">Context Compression</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="8">LLM</div><i class="fas fa-arrow-right pipeline-arrow"></i>
+                <div class="pipeline-node" data-idx="9">Final Answer</div>
+            </div>
+            <div class="pipeline-detail fade-up" id="pipelineDetail">
+                <strong>User Query –</strong> the question, exactly as the person typed it.
+            </div>
+            <div class="info-grid fade-up" style="margin-top:1.5rem;">
+                <div class="info-card"><i class="fas fa-arrow-trend-up"></i><h4>Better recall</h4></div>
+                <div class="info-card"><i class="fas fa-bullseye"></i><h4>Better precision</h4></div>
+                <div class="info-card"><i class="fas fa-ghost"></i><h4>Lower hallucination rate</h4></div>
+                <div class="info-card"><i class="fas fa-check-double"></i><h4>Higher factual accuracy</h4></div>
+            </div>
+
+            <!-- 10. Contextual compression + middle problem -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-compress"></i> Contextual Compression<span class="title-line"></span></div>
+            <div class="fade-up">
+                <p>Even after re-ranking, a "relevant" document can still contain sentences that are not useful. Contextual compression uses an LLM
+                to keep only the sentences that truly answer the query, and throws the rest away. This reduces noise, lets more documents fit inside
+                the model's context limit, and improves the signal-to-noise ratio of what the model reads.</p>
+            </div>
+
+            <div class="intuition-box fade-up">
+                <i class="fas fa-eye"></i>
+                <p><strong>Why order still matters:</strong> research shows LLMs pay the most attention to the very start and the very end of their
+                context, and often lose track of facts buried in the middle. If the correct answer sits at position 6 out of 10 documents, the model
+                may simply skip past it – and hallucinate an answer instead. Good re-ranking is what keeps the right document out of that "middle" danger zone.</p>
+            </div>
+
+            <!-- 11. Six confusions -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-circle-xmark"></i> Six Confusions to Avoid<span class="title-line"></span></div>
+            <p class="fade-up" style="margin-bottom:1rem; font-size:0.9rem; color:#6b8299;">Click each card to see the correction.</p>
+            <div class="reveal-grid fade-up" id="revealGrid">
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "Re-ranking improves recall."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">No. A re-ranker only reorders the candidates it is given. If the right passage never entered the retrieved set, re-ranking cannot invent it. Recall is set by the first stage and how many documents it retrieves – re-ranking only improves precision and ordering.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "A cross-encoder is just a better bi-encoder."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">They compute different things. A bi-encoder produces reusable vectors that can be pre-computed and stored. A cross-encoder produces a score for one specific query–document pair, which cannot be cached. That is why only the bi-encoder can index millions of documents.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "Query expansion always helps."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">It trades precision for recall. Past roughly 10–20 added terms, or when the feedback documents are wrong, the query drifts to a different topic and results get worse. Always weight the added terms below the user's own words and keep the original query in the fusion.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "HyDE works because the generated answer is correct."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">Its correctness does not matter – the hypothetical document is thrown away after use. HyDE works because that imagined answer has the vocabulary, length, and tone of a real answer, placing its embedding near the real passages. Even a factually wrong hypothesis can retrieve well.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "Fusing retrievers means adding their scores."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">Scores are not comparable across systems. BM25 scores are unbounded, cosine similarity sits between -1 and 1, and neither is calibrated the same way across queries. Reciprocal Rank Fusion uses each document's rank position instead – scale-free and needing no tuning, which is why it is the standard choice.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+                <div class="reveal-card">
+                    <div class="myth"><i class="fas fa-circle-question fa-question"></i> "Sending more passages is always safer."</div>
+                    <div class="hint">Click to reveal</div>
+                    <div class="answer">More passages mean more of the model's attention gets spread thin, and more chance the right fact lands in the ignored "middle" of the context. A short, well-ranked list beats a long, loosely-ranked one.</div>
+                    <span class="badge-correct"><i class="fas fa-check"></i> Corrected</span>
+                </div>
+            </div>
+
+            <!-- Which technique, for which failure -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-stethoscope"></i> Which Technique, for Which Failure<span class="title-line"></span></div>
+            <p class="fade-up" style="margin-bottom: 1.4rem; color: #475569;">
+                Do not add all of them. Diagnose first: look at your worst queries, decide whether the correct passage was
+                <em>absent</em> or merely <em>low</em>, and apply the matching tool.
+            </p>
+            <div class="picker-panel fade-up">
+                <div class="picker-title">Symptom picker</div>
+                <div class="picker-btnrow" id="dxBtnRow"></div>
+                <div class="picker-out" id="dxOut"></div>
+            </div>
+
+            <!-- 12. Challenges -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-triangle-exclamation"></i> Challenges &amp; Trade-Offs<span class="title-line"></span></div>
+            <div class="comparison-grid fade-up">
+                <div class="comp-col">
+                    <h3><i class="fas fa-crosshairs"></i> Re-ranking Costs</h3>
+                    <ul>
+                        <li><i class="fas fa-clock"></i> Increased latency</li>
+                        <li><i class="fas fa-microchip"></i> Higher computational cost</li>
+                        <li><i class="fas fa-server"></i> More GPU usage</li>
+                    </ul>
+                </div>
+                <div class="comp-col">
+                    <h3><i class="fas fa-arrows-left-right-to-line"></i> Expansion Costs</h3>
+                    <ul>
+                        <li><i class="fas fa-compass"></i> Query drift</li>
+                        <li><i class="fas fa-volume-high"></i> Noise introduction</li>
+                        <li><i class="fas fa-hourglass-half"></i> Longer retrieval times</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="fade-up" style="background:#f8faff; border-radius:1rem; padding:1.2rem 1.5rem; border:1px solid #e9edf2;">
+                <strong style="color:#0b2a4a;"><i class="fas fa-toolbox"></i> Mitigation strategies:</strong>
+                <p style="font-size:0.9rem; margin-top:0.4rem;">Limit the number of expanded queries · use lightweight rerankers · apply confidence thresholds · combine dense and sparse retrieval.</p>
+            </div>
+
+            <!-- 13. Best practices -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-list-check"></i> Best Practices for Production RAG<span class="title-line"></span></div>
+            <div class="comp-col fade-up" style="max-width:none;">
+                <ul>
+                    <li><i class="fas fa-check-circle"></i> Use hybrid retrieval – Dense + BM25 together</li>
+                    <li><i class="fas fa-check-circle"></i> Generate a few query variations, not one</li>
+                    <li><i class="fas fa-check-circle"></i> Apply cross-encoder re-ranking on the candidates</li>
+                    <li><i class="fas fa-check-circle"></i> Remove duplicate chunks before sending to the model</li>
+                    <li><i class="fas fa-check-circle"></i> Compress retrieved context down to what is relevant</li>
+                    <li><i class="fas fa-check-circle"></i> Monitor retrieval quality, not just final answers</li>
+                    <li><i class="fas fa-check-circle"></i> Evaluate with Recall@K and MRR</li>
+                    <li><i class="fas fa-check-circle"></i> Keep embeddings updated over time</li>
+                    <li><i class="fas fa-check-circle"></i> Tune chunk size carefully</li>
+                    <li><i class="fas fa-check-circle"></i> Benchmark retrieval before trying to optimize generation</li>
+                </ul>
+            </div>
+
+            <!-- 14. Quiz -->
+            <div class="section-title fade-up" style="margin-top: 2.5rem;"><i class="fas fa-comments"></i> Quick Check<span class="title-line"></span></div>
+            <div class="quiz-box fade-up">
+                <div class="q">A colleague says: "Our re-ranker is great offline, but production recall didn't move." What's the most likely reason?</div>
+                <button class="quiz-btn" id="quizBtn">Show the answer</button>
+                <div class="quiz-answer" id="quizAnswer">
+                    A re-ranker can only reorder the candidates it was given – it cannot summon documents that never made it into the pool.
+                    If the relevant document never enters the candidate set (the first stage's recall is too low, k is too small, or the index misses
+                    on vocabulary), no re-ranker can help. <strong>Recall is set by retrieval. Precision is polished by re-ranking.</strong>
+                </div>
+            </div>
+
+            <!-- Key takeaway -->
+            <div class="section-title fade-up" style="margin-top: 2rem;"><i class="fas fa-key"></i> Key Takeaway<span class="title-line"></span></div>
+            <div class="takeaway-box fade-up">
+                <p>
+                    A simple vector search is fast but rough: it can miss the right words and misjudge the right order.
+                    <strong>Query expansion</strong> widens the net so more of the right documents get pulled in.
+                    <strong>Re-ranking</strong> then studies that pool closely and puts the truly relevant ones on top.
+                    Used together – with guardrails to stop drift and a compression step to cut noise – they turn a rough first pass into
+                    a context the model can actually trust.
+                </p>
+            </div>
+
+        </div> <!-- /content -->
+    </div> <!-- /presentation-card -->
+
+    <script>
+        // Fade-up / draw-svg on scroll
+        const observerOptions = { threshold: 0.2, rootMargin: "0px 0px -50px 0px" };
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+        }, observerOptions);
+        document.querySelectorAll('.fade-up, .draw-svg').forEach(el => observer.observe(el));
+
+        // Progress bar
+        window.addEventListener('scroll', () => {
+            const h = document.documentElement;
+            const scrolled = (h.scrollTop) / (h.scrollHeight - h.clientHeight) * 100;
+            document.getElementById('progressFill').style.width = scrolled + '%';
+        });
+
+        // Accordion (four ways to expand a query)
+        document.querySelectorAll('#expansionAccordion .acc-head').forEach(head => {
+            head.addEventListener('click', () => head.parentElement.classList.toggle('open'));
+        });
+
+        // Reveal cards (six confusions)
+        document.querySelectorAll('#revealGrid .reveal-card').forEach(card => {
+            card.addEventListener('click', () => card.classList.toggle('open'));
+        });
+
+        // Quiz
+        const quizBtn = document.getElementById('quizBtn');
+        const quizAnswer = document.getElementById('quizAnswer');
+        quizBtn.addEventListener('click', () => {
+            quizAnswer.classList.toggle('open');
+            quizBtn.textContent = quizAnswer.classList.contains('open') ? 'Hide the answer' : 'Show the answer';
+        });
+
+        // Workflow stepper
+        const stepData = [
+            { title: 'Step 1 – Retrieve candidates', text: 'A vector database returns the <strong>top 20 documents</strong> for the query. This first pass only needs to be fast, not perfect.' },
+            { title: 'Step 2 – Compute scores', text: 'The re-ranker scores each of the 20 documents, e.g. Doc1 → 0.82, Doc2 → 0.45, Doc3 → 0.97, Doc4 → 0.73.' },
+            { title: 'Step 3 – Sort by score', text: 'The documents are reordered from the highest relevance score to the lowest.' },
+            { title: 'Step 4 – Keep the best', text: 'Only the top few documents (often the top 5) are passed on to the language model as context.' }
+        ];
+        const stepDetail = document.getElementById('workflowDetail');
+        document.querySelectorAll('#workflowStepper .step-pill').forEach(pill => {
+            pill.addEventListener('click', () => {
+                document.querySelectorAll('#workflowStepper .step-pill').forEach(p => p.classList.remove('active'));
+                pill.classList.add('active');
+                const d = stepData[pill.dataset.step];
+                stepDetail.innerHTML = '<strong>' + d.title + '</strong><br>' + d.text;
+            });
+        });
+
+        // Pipeline
+        const pipelineData = [
+            'User Query – the question, exactly as the person typed it.',
+            'LLM Query Rewriter – an LLM turns the single question into several retrieval-friendly versions.',
+            'Expanded Queries – the set of rewritten and expanded search queries.',
+            'Hybrid Retrieval (Dense + BM25) – both meaning-based and keyword-based search run together, catching what either one alone would miss.',
+            'Top 50 Documents – the combined, deduplicated candidate pool from all queries.',
+            'Cross-Encoder Re-ranking – a precise model studies the full pool and reorders it by true relevance.',
+            'Top 10 Documents – the best-scoring documents survive this cut.',
+            'Context Compression – an LLM trims each surviving document down to only the sentences that matter.',
+            'Large Language Model – reads the compressed, well-ordered context to form an answer.',
+            'Final Answer – grounded in real, relevant, well-ranked evidence.'
+        ];
+        const pipelineDetail = document.getElementById('pipelineDetail');
+        document.querySelectorAll('#pipelineFlow .pipeline-node').forEach(node => {
+            node.addEventListener('click', () => {
+                document.querySelectorAll('#pipelineFlow .pipeline-node').forEach(n => n.classList.remove('active'));
+                node.classList.add('active');
+                const txt = pipelineData[node.dataset.idx];
+                const parts = txt.split(' – ');
+                pipelineDetail.innerHTML = '<strong>' + parts[0] + ' –</strong> ' + parts.slice(1).join(' – ');
+            });
+        });
+        // Live expansion demo – mini BM25-style scoring
+        const demoDocs = [
+            { id: 'D4', title: 'Annual leave', text: 'Full-time staff receive twenty-five paid holiday days per year. Unused days may be carried over, and any remaining days expire on 31 March.', relevant: false, distractor: true },
+            { id: 'D3', title: 'Medical absence', text: 'Staff who cannot come to work for health reasons are entitled to twelve paid days per calendar year. A certificate of incapacity signed by a doctor is required from the third consecutive day.', relevant: true },
+            { id: 'D1', title: 'Remote work', text: 'Employees may work from home up to three days per week. A remote work agreement must be signed by the line manager before the arrangement starts.', relevant: false },
+            { id: 'D5', title: 'Travel costs', text: 'Reimbursement of train, bus and taxi fares is granted for journeys made on company business. A claim must be filed within sixty days with the original receipt attached.', relevant: false },
+            { id: 'D10', title: 'Health insurance', text: 'The company plan covers the employee and any registered dependants. Dental care is reimbursed at seventy percent up to a yearly ceiling.', relevant: false },
+            { id: 'D2', title: 'Statutory sick pay', text: 'Employees who are too ill to work may claim statutory payment under this scheme from the first day of absence, provided a medical note is submitted promptly. Payments continue for up to twenty-eight weeks.', relevant: true }
+        ];
+        const demoEpsilon = { D4: 0, D3: 0.05, D1: 0.03, D5: 0.02, D10: 0, D2: 0.01 };
+        const demoBaseTerms = ['many', 'sick', 'day', 'get'];
+        const demoWeights = {
+            many: 0, sick: 0, day: 0.4, get: 0,
+            ill: 0.55, absence: 0.5, leave: 0.35,
+            entitled: 0.45, certificate: 0.5, incapacity: 0.75,
+            medical: 0.45, statutory: 0.55, annual: 0.3,
+            health: 0.5, calendar: 0.5, employee: 0.3
+        };
+        const demoGroups = {
+            syn: ['ill', 'absence', 'leave'],
+            dom: ['entitled', 'certificate', 'incapacity'],
+            form: ['medical', 'statutory', 'annual'],
+            rel: ['health', 'calendar', 'employee']
+        };
+        const demoActive = { syn: false, dom: false, form: false, rel: false };
+
+        function demoActiveTerms() {
+            let terms = [...demoBaseTerms];
+            Object.keys(demoGroups).forEach(k => { if (demoActive[k]) terms.push(...demoGroups[k]); });
+            return terms;
+        }
+        function demoCountTerm(text, term) {
+            const re = new RegExp(term, 'gi');
+            const m = text.match(re);
+            return m ? m.length : 0;
+        }
+        function demoScore(doc, terms) {
+            let s = 0;
+            terms.forEach(t => { const w = demoWeights[t] || 0; if (w > 0) s += demoCountTerm(doc.text, t) * w; });
+            return s + (demoEpsilon[doc.id] || 0);
+        }
+        function demoEscape(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+        function demoHighlight(text, terms) {
+            if (!terms.length) return demoEscape(text);
+            return text.split(/(\s+)/).map(tok => {
+                if (/^\s+$/.test(tok)) return tok;
+                const m = tok.match(/^([A-Za-z']+)(.*)$/);
+                if (!m) return demoEscape(tok);
+                const word = m[1], rest = m[2];
+                const lower = word.toLowerCase();
+                const isMatch = terms.some(t => lower.includes(t));
+                const escWord = demoEscape(word);
+                return isMatch ? '<mark class="hl">' + escWord + '</mark>' + demoEscape(rest) : escWord + demoEscape(rest);
+            }).join('');
+        }
+
+        function renderDemo() {
+            const terms = demoActiveTerms();
+            const highlightTerms = terms.filter(t => (demoWeights[t] || 0) > 0);
+            const scored = demoDocs.map(d => ({ ...d, score: demoScore(d, terms) }));
+            scored.sort((a, b) => b.score - a.score);
+            const top5 = scored.slice(0, 5);
+
+            document.getElementById('chipRow').innerHTML = terms.map(t => '<span class="qterm-chip">' + t + '</span>').join('');
+
+            document.getElementById('docList').innerHTML = top5.map((d, i) => {
+                const rowClass = d.relevant ? 'relevant' : (d.id === 'D4' ? 'distractor' : '');
+                const badgeClass = d.relevant ? 'relevant' : (d.id === 'D4' ? 'distractor' : '');
+                return '<div class="doc-row ' + rowClass + '">' +
+                    '<div class="rank-badge ' + badgeClass + '">' + (i + 1) + '</div>' +
+                    '<div class="doc-body"><div class="doc-title">' + d.id + ' · ' + d.title + '</div>' +
+                    '<div class="doc-text">' + demoHighlight(d.text, highlightTerms) + '</div></div>' +
+                    '<div class="doc-score">' + d.score.toFixed(2) + '</div>' +
+                    '</div>';
+            }).join('');
+
+            const rankOfCorrect = scored.findIndex(d => d.id === 'D3') + 1;
+            const top3 = scored.slice(0, 3);
+            const relCount = top3.filter(d => d.relevant).length;
+            const precision = Math.round((relCount / 3) * 100);
+
+            document.getElementById('statRank').textContent = rankOfCorrect;
+            const rankSub = document.getElementById('statRankSub');
+            if (rankOfCorrect === 1) { rankSub.textContent = 'now ranked first'; rankSub.className = 'stat-sub good'; }
+            else { rankSub.textContent = 'still below the wrong one'; rankSub.className = 'stat-sub bad'; }
+
+            document.getElementById('statTerms').textContent = terms.length;
+            const precisionEl = document.getElementById('statPrecision');
+            precisionEl.textContent = precision + '%';
+            precisionEl.parentElement.querySelector('.stat-sub').className = precision >= 67 ? 'stat-sub good' : 'stat-sub';
+        }
+
+        document.querySelectorAll('#termToggleRow .term-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const g = btn.dataset.group;
+                demoActive[g] = !demoActive[g];
+                btn.classList.toggle('active');
+                renderDemo();
+            });
+        });
+        renderDemo();
+
+        // Five ways an LLM can repair a question
+        const llmData = {
+            normalise: {
+                before: '"sick days??? how many do i get lol"',
+                after: ['How many paid sick days is a full-time employee entitled to per year?'],
+                prompt: 'Rewrite this query as one clear, well-formed question. Fix spelling, remove filler words and slang.',
+                insight: 'Real queries are messy – typos, slang, stray punctuation. A cheap rewrite pass cleans this up before anything else runs, so the retriever searches with a real question instead of noise.'
+            },
+            decompose: {
+                before: 'Compare sick leave and parental leave, and say which one needs a certificate.',
+                after: ['How many sick days are granted?', 'How long is parental leave?', 'Which types of leave require a medical certificate?'],
+                prompt: 'Break the question into independent sub-questions, each answerable by a single passage. Return one per line.',
+                insight: 'Multi-hop and comparison questions have no single passage that answers them. One retrieval per sub-question, then one generation over the union, is the standard fix.'
+            },
+            stepback: {
+                before: 'Does the 90-day probation period apply to a fixed-term contractor hired in March?',
+                after: ['What are the general rules for probation periods at the company?'],
+                prompt: 'Before answering the specific question, ask a more general question whose answer supplies useful background.',
+                insight: 'Specific edge cases are often covered by a general rule the exact wording never mentions. Retrieving the broad policy first, then reasoning down to the specific case, catches answers a narrow search would miss.'
+            },
+            disambiguate: {
+                before: 'What is the policy on leave?',
+                after: ['What is the company policy on annual leave (paid holiday), as opposed to sick leave or parental leave?'],
+                prompt: 'Identify any ambiguous terms in this query and rewrite it to state exactly which meaning is intended.',
+                insight: '"Leave" alone could mean several different policies. Naming the specific meaning up front stops the search from retrieving a little of everything and nothing precise.'
+            },
+            dereference: {
+                before: '"What about for contractors? Is it the same?" – a follow-up to a question about sick leave',
+                after: ['Do contractors receive the same paid sick leave entitlement as full-time employees?'],
+                prompt: 'Rewrite this follow-up as a standalone question, replacing pronouns and references with what they refer to in the conversation.',
+                insight: 'Follow-up questions lean on conversation history the retriever never sees. Spelling out the reference turns a fragment into something that can actually be searched.'
+            }
+        };
+        function renderLlmTab(key) {
+            const d = llmData[key];
+            const afterHtml = d.after.length > 1
+                ? '<ol>' + d.after.map(a => '<li>' + a + '</li>').join('') + '</ol>'
+                : '<p>' + d.after[0] + '</p>';
+            document.getElementById('llmTabContent').innerHTML =
+                '<div class="ba-grid">' +
+                    '<div class="ba-box before"><div class="ba-label before">Before</div><p>' + d.before + '</p></div>' +
+                    '<div class="ba-box after"><div class="ba-label after">After</div>' + afterHtml + '</div>' +
+                '</div>' +
+                '<div class="prompt-label">Prompt</div>' +
+                '<div class="prompt-box">' + d.prompt + '</div>' +
+                '<div class="insight-box">' + d.insight + '</div>';
+        }
+        document.querySelectorAll('#llmTabs .llm-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('#llmTabs .llm-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                renderLlmTab(tab.dataset.tab);
+            });
+        });
+        renderLlmTab('decompose');
+
+        // Symptom picker – which technique, for which failure
+        const DX = [
+            { s: 'The right passage is never in the top 50', fix: 'Query expansion, hybrid retrieval, better chunking', c: '#3b7ddd',
+              d: 'This is a <b>recall</b> failure, and a re-ranker is useless against it. In order of cost: check chunking first (is the answer split across two chunks?), then add BM25 alongside dense retrieval, then expand or rewrite the query. Measure with Recall@50, not with answer quality.' },
+            { s: 'The right passage is at rank 15, not rank 2', fix: 'Cross-encoder re-ranking', c: '#c98a1f',
+              d: 'A pure <b>ordering</b> failure and the cheapest win available. Retrieve 50, re-rank with a base-size cross-encoder, keep 5. Expect the largest single jump in end-to-end accuracy you will get from any change on this page.' },
+            { s: 'The top 5 all say the same thing', fix: 'MMR, deduplication at ingestion', c: '#7c5cd6',
+              d: '<b>Redundancy.</b> Usually caused by overlapping chunks or the same policy copied into several documents. Deduplicate near-identical chunks offline, then apply MMR with λ ≈ 0.7 at query time.' },
+            { s: 'Follow-up questions in a chat retrieve nothing', fix: 'Conversational query rewriting', c: '#2f9e6f',
+              d: 'The pronoun problem. <em>"Can I split it?"</em> has no lexical content. Rewrite each turn into a standalone question using the last few turns of history before it ever reaches the retriever.' },
+            { s: 'The answer needs two documents and gets one', fix: 'Decomposition, multi-hop retrieval', c: '#c0392b',
+              d: 'No single passage contains the answer, so no ranking can produce it. Split the question into sub-questions, retrieve for each, and let the generator join the results – or run a second retrieval using entities found in the first.' },
+            { s: 'Retrieval is good but the answer is still wrong', fix: 'Not a retrieval problem', c: '#9db3c9',
+              d: 'Check the prompt and the context order before touching the retriever. Common causes: the evidence is in the middle of a long context, the passages contradict each other and nothing tells the model which is newer, or the prompt does not instruct the model to abstain when the context is insufficient.' }
+        ];
+        document.getElementById('dxBtnRow').innerHTML = DX.map((d, i) =>
+            '<button class="picker-btn' + (i === 0 ? ' active' : '') + '" data-i="' + i + '">' + d.s + '</button>'
+        ).join('');
+        function dxDraw(i) {
+            const d = DX[i];
+            document.getElementById('dxOut').innerHTML =
+                '<div class="picker-fix-row"><span class="picker-fix-pill">FIX</span><span class="picker-fix-title" style="color:' + d.c + '">' + d.fix + '</span></div>' +
+                '<p>' + d.d + '</p>';
+            document.querySelectorAll('#dxBtnRow .picker-btn').forEach((b, j) => b.classList.toggle('active', i === j));
+        }
+        document.getElementById('dxBtnRow').addEventListener('click', e => {
+            const b = e.target.closest('button');
+            if (b) dxDraw(+b.dataset.i);
+        });
+        dxDraw(0);
+    </script>
+</body>
+</html>
